@@ -3688,7 +3688,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
         }
     }
 
-    val inputText by viewModel.chatInputText.collectAsState()
+    val inputHasText by viewModel.chatInputHasText.collectAsState()
     val isPlayingId by viewModel.isPlayingId.collectAsState()
     val playbackProgress by viewModel.playbackProgress.collectAsState()
 
@@ -5564,9 +5564,8 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
                     Spacer(modifier = Modifier.width(8.dp))
 
-                    // MIC AND SUBMIT ACTIONS
-                    // derivedStateOf: this screen only recomposes when "has text" flips, not on every keystroke.
-                    val inputHasText by remember { derivedStateOf { inputText.trim().isNotEmpty() } }
+                    // MIC AND SUBMIT ACTIONS. Only the text-present boolean is collected by this
+                    // parent; the actual draft is isolated in ChatMessageField below.
                     val hasMessageOrImage = inputHasText || attachedImageUris.isNotEmpty() || pendingFiles.isNotEmpty()
 
                     if (hasMessageOrImage && !isRecording) {
