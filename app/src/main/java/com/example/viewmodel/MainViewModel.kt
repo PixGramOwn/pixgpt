@@ -1225,9 +1225,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val bounds = android.graphics.BitmapFactory.Options().apply {
             inJustDecodeBounds = true
         }
-        val boundsRead = resolver.openInputStream(uri)?.use { stream ->
+        val boundsStream = resolver.openInputStream(uri) ?: return null
+        boundsStream.use { stream ->
             android.graphics.BitmapFactory.decodeStream(stream, null, bounds)
-        } ?: return null
+        }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
         var sampleSize = 1
@@ -2045,7 +2046,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (isSpamBlockedForPartner(partner.phone)) {
             android.widget.Toast.makeText(
                 getApplication(),
-                "Sizda cheklov (spam) mavjud. Sizga birinchi bo'lib xabar yubmagan begona foydalanuvchiga xabar yo'llay olmaysiz.",
+                "Sizda cheklov (spam) mavjud. Sizga birinchi bo'lib xabar yubormagan begona foydalanuvchiga xabar yo'llay olmaysiz.",
                 android.widget.Toast.LENGTH_LONG
             ).show()
             file.delete()
@@ -2087,26 +2088,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     (slice.sum() / slice.size).toString()
                 }
             }
-            val uniqueId = UUID.randomUUID().toString()
-            val ts = System.currentTimeMillis()
-
-            sendingMessageIds.add(uniqueId)
-
-            // Downsample the full captured history to a fixed 40 points so every voice bubble's
-            // waveform is a consistent width regardless of how long the recording was.
-            val targetBars = 40
-            val history = recordingAmplitudeHistory.toList()
-            val waveformString = if (history.isEmpty()) {
-                null
-            } else {
-                (0 until targetBars).joinToString(",") { i ->
-                    val start = (i * history.size) / targetBars
-                    val end = (((i + 1) * history.size) / targetBars).coerceAtLeast(start + 1).coerceAtMost(history.size)
-                    val slice = history.subList(start, end)
-                    (slice.sum() / slice.size).toString()
-                }
-            }
-
             val voiceMsg = MessageEntity(
                 id = uniqueId,
                 ownerPhone = myPhone,
