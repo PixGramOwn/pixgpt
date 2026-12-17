@@ -5277,46 +5277,58 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         isArmedToCancelRecording = false
                                         var locked = false
+                                        var releaseHandled = false
+                                        try {
+                                            while (true) {
+                                                val event = awaitPointerEvent()
+                                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
 
-                                        while (true) {
-                                            val event = awaitPointerEvent()
-                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-
-                                            if (!change.pressed) {
-                                                // Released.
-                                                if (isArmedToCancelRecording) {
-                                                    viewModel.cancelAudioRecording()
-                                                } else if (!locked) {
-                                                    viewModel.stopAndSubmitAudio()
+                                                if (!change.pressed) {
+                                                    // Released: cancel, submit, or leave a locked recording running.
+                                                    if (isArmedToCancelRecording) {
+                                                        viewModel.cancelAudioRecording()
+                                                    } else if (!locked) {
+                                                        viewModel.stopAndSubmitAudio()
+                                                    }
+                                                    releaseHandled = true
+                                                    break
                                                 }
-                                                // else: locked recording keeps going hands-free, same
-                                                // as before — user stops it via the (Stop) icon tap.
-                                                scope.launch { micDragOffsetX.animateTo(0f, tween(120)) }
-                                                scope.launch { micPressScale.animateTo(1f, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)) }
-                                                isArmedToCancelRecording = false
-                                                break
+
+                                                if (change.positionChanged()) {
+                                                    val dragX = change.position.x - down.position.x
+                                                    val dragY = change.position.y - down.position.y
+                                                    change.consume()
+
+                                                    if (!locked) {
+                                                        val clampedX = dragX.coerceIn(-140f, 0f)
+                                                        scope.launch { micDragOffsetX.snapTo(clampedX) }
+                                                        val nowArmed = clampedX < -100f
+                                                        if (nowArmed != isArmedToCancelRecording) {
+                                                            isArmedToCancelRecording = nowArmed
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        }
+                                                        if (dragY < -150f) {
+                                                            locked = true
+                                                            viewModel.lockAudioRecording()
+                                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        }
+                                                    }
+                                                }
                                             }
-
-                                            if (change.positionChanged()) {
-                                                val dragX = change.position.x - down.position.x
-                                                val dragY = change.position.y - down.position.y
-                                                change.consume()
-
-                                                if (!locked) {
-                                                    val clampedX = dragX.coerceIn(-140f, 0f)
-                                                    scope.launch { micDragOffsetX.snapTo(clampedX) }
-                                                    val nowArmed = clampedX < -100f
-                                                    if (nowArmed != isArmedToCancelRecording) {
-                                                        isArmedToCancelRecording = nowArmed
-                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    }
-                                                    if (dragY < -150f) {
-                                                        locked = true
-                                                        viewModel.lockAudioRecording()
-                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                        scope.launch { micDragOffsetX.animateTo(0f, tween(120)) }
-                                                    }
-                                                }
+                                        } finally {
+                                            // If the pointer sequence is cancelled (screen leaves, gesture
+                                            // is interrupted, etc.), do not leave the microphone running.
+                                            if (!releaseHandled) viewModel.cancelAudioRecording()
+                                            isArmedToCancelRecording = false
+                                            scope.launch {
+                                                micDragOffsetX.animateTo(0f, tween(120))
+                                                micPressScale.animateTo(
+                                                    1f,
+                                                    animationSpec = spring(
+                                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                        stiffness = Spring.StiffnessMedium
+                                                    )
+                                                )
                                             }
                                         }
                                     }
