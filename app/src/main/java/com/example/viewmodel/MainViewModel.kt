@@ -1505,11 +1505,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (myPhone.isEmpty()) return@launch
 
             // Continuous status heartbeat loop: tells the server "I'm still here" and checks for
-            // spam/deletion every 2 seconds — relaxed from 1s since this only drives presence/spam
+            // spam/deletion every 5 seconds — relaxed from 1s since this only drives presence/spam
             // status (comfortably inside the server's 15s online threshold either way), not message
             // delivery, so halving its frequency is a free reduction in background CPU/network wake-ups
             // with no visible difference. The device-list check (getDevices) runs even less often,
-            // once every ~5 of these ticks (~10 seconds).
+            // once every ~5 of these ticks (~25 seconds).
             launch {
                 var heartbeatTickCount = 0
                 while (true) {
@@ -1531,7 +1531,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             }
                         }
                         
-                        // Device list check — every ~5 ticks (5s) instead of every tick, and
+                        // Device list check — every ~5 ticks (~25s) instead of every tick, and
                         // skipped for the first few seconds after login/switch (initializeDevicesList
                         // may not have reached the server yet, which would otherwise cause a false
                         // "kicked out" right after signing in). This also keeps _simulatedDevices —
@@ -1581,7 +1581,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     syncReadReceipts()
                     checkAccountStillExistsOnServerThrottled()
-                    delay(2000)
+                    delay(5000)
                 }
             }
 
