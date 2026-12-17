@@ -1141,37 +1141,51 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
 fun rememberUriImage(uri: android.net.Uri?): androidx.compose.ui.graphics.ImageBitmap? {
     if (uri == null) return null
     val context = LocalContext.current
-    var bitmapState by remember(uri) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    LaunchedEffect(uri) {
+    var bitmapState by remember(uri) {
+        mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    }
+
+    LaunchedEffect(uri, context) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            try {
-                context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    val options = BitmapFactory.Options().apply {
+            // The composer can show up to 20 selected photos. Reuse the shared decode limit so
+            // thumbnail work cannot flood weak CPUs while the user is opening or scrolling a chat.
+            imageDecodeSemaphore.withPermit {
+                try {
+                    val resolver = context.contentResolver
+                    val bounds = BitmapFactory.Options().apply {
                         inJustDecodeBounds = true
                     }
-                    val bytes = inputStream.readBytes()
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                    
-                    val reqSize = 120
-                    var inSampleSize = 1
-                    val height = options.outHeight
-                    val width = options.outWidth
-                    if (height > reqSize || width > reqSize) {
-                        val halfHeight = height / 2
-                        val halfWidth = width / 2
-                        while (halfHeight / inSampleSize >= reqSize && halfWidth / inSampleSize >= reqSize) {
-                            inSampleSize *= 2
-                        }
+
+                    // Read only image headers first. readBytes() here used to retain the entire
+                    // original camera file in memory for every selected thumbnail at once.
+                    val boundsRead = resolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, bounds)
                     }
-                    options.inSampleSize = inSampleSize
-                    options.inJustDecodeBounds = false
-                    options.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
-                    
-                    val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
-                    bitmapState = bmp?.asImageBitmap()
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withPermit
+
+                    val targetSize = 240
+                    var sampleSize = 1
+                    while (
+                        maxOf(
+                            bounds.outWidth / (sampleSize * 2),
+                            bounds.outHeight / (sampleSize * 2)
+                        ) >= targetSize
+                    ) {
+                        sampleSize *= 2
+                    }
+
+                    val decodeOptions = BitmapFactory.Options().apply {
+                        inSampleSize = sampleSize
+                        inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                    }
+                    val bitmap = resolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, decodeOptions)
+                    }
+                    bitmapState = bitmap?.asImageBitmap()
+                } catch (e: Exception) {
+                    // A deleted or revoked content URI should not crash the chat composer.
+                    bitmapState = null
                 }
-            } catch (e: Exception) {
-                // ignore
             }
         }
     }
