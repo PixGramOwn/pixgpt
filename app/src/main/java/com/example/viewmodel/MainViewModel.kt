@@ -1023,7 +1023,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return false
     }
 
-    fun sendMessage(messageType: String = "text") {
+    fun sendMessage(messageType: String = "text", includeAttachments: Boolean = true) {
         val partner = _activeChatPartner.value ?: return
 
         // Snapshot once: both an image batch and a text message can be sent together in one tap,
@@ -1033,7 +1033,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val replyToPreviewSnapshot = replySnapshot?.let { replyPreviewTextFor(it) }
         val replyToIsMineSnapshot = replySnapshot?.let { it.fromPhone == (sessionManager.getPhone() ?: "") } ?: false
 
-        val images = attachedImageUris.value
+        val images = if (includeAttachments) attachedImageUris.value else emptyList()
         if (images.isNotEmpty()) {
             if (isSpamBlockedForPartner(partner.phone)) {
                 android.widget.Toast.makeText(
@@ -1069,7 +1069,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (replyToIdSnapshot != null) cancelReply()
         }
 
-        val pendingFiles = pendingFileAttachments.value
+        val pendingFiles = if (includeAttachments) pendingFileAttachments.value else emptyList()
         if (pendingFiles.isNotEmpty()) {
             pendingFileAttachments.value = emptyList()
             pendingFiles.forEach { attachment ->
@@ -1226,8 +1226,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (payload.isEmpty()) return
         // Stickers use the same optimistic-send/offline-retry path as text, but retain their
         // distinct type so receivers render them as stickers rather than small text bubbles.
+        val previousDraft = _chatInputText.value
         _chatInputText.value = payload
-        sendMessage(messageType = "sticker")
+        sendMessage(messageType = "sticker", includeAttachments = false)
+        // Sending a sticker must not erase text the person was already composing.
+        _chatInputText.value = previousDraft
     }
 
     // uri -> in-flight/completed pre-compression job. Kicked off the moment a photo is attached
