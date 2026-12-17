@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- downloadFileWithProgress() in MainViewModel.kt saves downloaded files/videos to
+         context.cacheDir, so this exposes that directory to FileProvider for sharing. -->
+    <cache-path name="downloads" path="." />
+</paths>

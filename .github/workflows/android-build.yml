@@ -1,0 +1,115 @@
+name: Android CI Build
+
+# Ishga tushish shartlari: main branchga push/PR bo'lganda, yoki qo'lda ("Run workflow" tugmasi)
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repozitoriyani olish
+        uses: actions/checkout@v4
+
+      # Repo ichida Android loyihasi qayerda joylashganidan qat'iy nazar,
+      # settings.gradle.kts (yoki .settings.gradle) faylini avtomatik topib,
+      # o'sha papkani keyingi barcha qadamlar uchun ishchi papka qilib belgilaymiz.
+      - name: Android loyiha papkasini avtomatik topish
+        run: |
+          echo "=== Repo ildizidagi fayllar ==="
+          ls -la "$GITHUB_WORKSPACE"
+
+          echo "=== settings.gradle(.kts) qidirilmoqda ==="
+          FOUND=$(find "$GITHUB_WORKSPACE" -maxdepth 6 \( -iname "settings.gradle.kts" -o -iname "settings.gradle" \) | head -n1)
+
+          if [ -z "$FOUND" ]; then
+            echo "::error::settings.gradle.kts yoki settings.gradle fayli repo ichida topilmadi. Android loyiha noto'g'ri joyga push qilingan bo'lishi mumkin."
+            echo "Topilgan build.gradle.kts fayllar (bo'lsa):"
+            find "$GITHUB_WORKSPACE" -maxdepth 6 -iname "build.gradle.kts"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$FOUND")
+          echo "Topildi: $FOUND"
+          echo "Loyiha papkasi: $PROJECT_DIR"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: JDK 21 o'rnatish
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Loyihada gradle wrapper (gradlew) yo'q, shuning uchun Gradle'ni
+      # to'g'ridan-to'g'ri runner ustiga o'rnatamiz (AGP 9.1.1 -> Gradle 9.1+ talab qiladi)
+      - name: Gradle 9.1 o'rnatish
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      # app/build.gradle.kts debug uchun "${rootDir}/debug.keystore" faylini kutadi,
+      # lekin bu fayl repo ichida saqlanmaydi (xavfsizlik uchun) - shuning uchun CI'da yaratamiz
+      - name: Debug keystore yaratish
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storepass android -keypass android \
+            -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      # Agar release keystore GitHub Secrets orqali berilgan bo'lsa, uni tiklaymiz.
+      # (Repo Settings -> Secrets and variables -> Actions bo'limida qo'shiladi)
+      - name: Release keystore tiklash (agar mavjud bo'lsa)
+        if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' }}
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
+
+      - name: Debug APK build qilish
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug --stacktrace
+
+      - name: Release APK build qilish (agar keystore mavjud bo'lsa)
+        if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' }}
+        working-directory: ${{ env.PROJECT_DIR }}
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PATH: ${{ env.PROJECT_DIR }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --stacktrace
+
+      - name: Debug APK'ni saqlash (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixgram-debug-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+
+      # FAST: release rejimida (R8 optimizatsiya, debuggable emas) qurilgan, lekin debug kalit bilan
+      # imzolangan APK. Arzon telefonlarda debug APK'ga qaraganda ancha silliq ishlaydi.
+      - name: Fast APK build qilish (silliq ishlaydigan versiya)
+        working-directory: ${{ env.PROJECT_DIR }}
+        continue-on-error: true
+        run: gradle assembleFast --stacktrace
+
+      - name: Fast APK'ni saqlash (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixgram-fast-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/fast/*.apk
+          if-no-files-found: ignore
+
+      - name: Release APK'ni saqlash (agar build qilingan bo'lsa)
+        if: ${{ env.RELEASE_KEYSTORE_BASE64 != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: pixgram-release-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
