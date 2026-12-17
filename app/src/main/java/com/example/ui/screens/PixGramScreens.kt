@@ -3429,9 +3429,10 @@ suspend fun saveBase64ImageToGallery(context: android.content.Context, base64: S
         var bitmap: android.graphics.Bitmap? = null
         try {
             val decodedBytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
-            bitmap = android.graphics.BitmapFactory.decodeByteArray(
+            val decodedBitmap = android.graphics.BitmapFactory.decodeByteArray(
                 decodedBytes, 0, decodedBytes.size
             ) ?: return@withContext "Rasmni dekodlab bo'lmadi"
+            bitmap = decodedBitmap
 
             val filename = "PixGram_Img_${System.currentTimeMillis()}.jpg"
             var output: java.io.OutputStream? = null
@@ -3462,12 +3463,11 @@ suspend fun saveBase64ImageToGallery(context: android.content.Context, base64: S
                 output = java.io.FileOutputStream(java.io.File(pixgramDir, filename))
             }
 
-            if (output == null) return@withContext "Galereyaga yozish oqimi ochilmadi"
-            output.use {
-                val saved = bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 96, it)
-                if (!saved) return@withContext "Rasm faylga yozilmadi"
+            val streamToWrite = output ?: return@withContext "Galereyaga yozish oqimi ochilmadi"
+            val saved = streamToWrite.use {
+                decodedBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 96, it)
             }
-            null
+            if (saved) null else "Rasm faylga yozilmadi"
         } catch (e: Exception) {
             e.message ?: "Noma'lum xatolik"
         } finally {
