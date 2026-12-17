@@ -1023,7 +1023,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return false
     }
 
-    fun sendMessage() {
+    fun sendMessage(messageType: String = "text") {
         val partner = _activeChatPartner.value ?: return
 
         // Snapshot once: both an image batch and a text message can be sent together in one tap,
@@ -1109,7 +1109,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             text = text,
             ts = ts,
             delivered = false,
-            type = "text",
+            type = messageType,
             duration = 0.0,
             replyToId = if (textTakesReply) replyToIdSnapshot else null,
             replyToPreviewText = if (textTakesReply) replyToPreviewSnapshot else null,
@@ -1198,7 +1198,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 text = text,
                                 msg_id = uniqueId,
                                 timestamp = ts.toDouble() / 1000.0,
-                                type = "text",
+                                type = messageType,
                                 duration = 0.0
                             )
                         )
@@ -1219,6 +1219,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    fun sendStickerMessage(sticker: String) {
+        val payload = sticker.trim()
+        if (payload.isEmpty()) return
+        // Stickers use the same optimistic-send/offline-retry path as text, but retain their
+        // distinct type so receivers render them as stickers rather than small text bubbles.
+        _chatInputText.value = payload
+        sendMessage(messageType = "sticker")
     }
 
     // uri -> in-flight/completed pre-compression job. Kicked off the moment a photo is attached
@@ -1807,14 +1816,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             val openPartner = _activeChatPartner.value?.phone
 
-            // Determine if image or voice based on type or base64 patterns
-            val isImage = (msg.type == "image") ||
+            // Preserve explicit sticker type before the Base64 heuristics for older image/voice
+            // payloads. A sticker is a short Unicode payload, never a binary attachment.
+            val isSticker = msg.type == "sticker"
+            val isImage = !isSticker && ((msg.type == "image") ||
                           msg.text.startsWith("/9j/") ||
-                          msg.text.startsWith("iVBORw0KGgo")
-            val isVoice = !isImage && ((msg.type == "voice") || 
-                          msg.text.startsWith("UklGR") || 
+                          msg.text.startsWith("iVBORw0KGgo"))
+            val isVoice = !isSticker && !isImage && ((msg.type == "voice") ||
+                          msg.text.startsWith("UklGR") ||
                           (msg.text.length > 120 && !msg.text.contains(" ") && !msg.text.contains("\n")))
-            val rxType = if (isImage) "image" else if (isVoice) "voice" else "text"
+            val rxType = when {
+                isSticker -> "sticker"
+                isImage -> "image"
+                isVoice -> "voice"
+                else -> "text"
+            }
             val rxText = if (isImage) "[Rasm]" else if (isVoice) "[VOICE:${(msg.duration ?: 0.0).toInt()}s]" else msg.text
             val rxWav = if (isVoice || isImage) msg.text else null
 
