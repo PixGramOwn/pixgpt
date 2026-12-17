@@ -1322,8 +1322,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // this is what makes Send feel instant even for several photos at once. Only falls
                 // back to compressing right now if the user somehow sent before that finished.
                 val pendingJob = imageCompressionJobs.remove(uri)
-                val base64Image = pendingJob?.await() ?: compressImageToBase64(uri)
-                if (base64Image == null) return@launch
+                // If pre-compression already ran and failed, don't immediately decode/encode the
+                // same source a second time. That duplicate retry was a needless CPU and RAM spike
+                // on weaker phones, and it hid the real failure from the person sending the photo.
+                val base64Image = if (pendingJob != null) {
+                    pendingJob.await()
+                } else {
+                    imageCompressionSemaphore.withPermit { compressImageToBase64(uri) }
+                }
+                if (base64Image == null) {
+                    withContext(Dispatchers.Main) {
+                        android.widget.Toast.makeText(
+                            getApplication(),
+                            "Rasmni o'qib bo'lmadi. Qayta tanlab yuboring.",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    return@launch
+                }
                 
                 val uniqueId = UUID.randomUUID().toString()
                 val ts = forcedTs ?: System.currentTimeMillis()
