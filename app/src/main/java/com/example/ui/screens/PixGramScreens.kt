@@ -3437,6 +3437,10 @@ fun Screen7Chat(viewModel: MainViewModel) {
     val waves by viewModel.waveformBars.collectAsState()
     var isArmedToCancelRecording by remember { mutableStateOf(false) }
     val micDragOffsetX = remember { Animatable(0f) }
+    val density = LocalDensity.current
+    val micCancelThresholdPx = with(density) { 100.dp.toPx() }
+    val micMaxDragPx = with(density) { 140.dp.toPx() }
+    val micLockThresholdPx = with(density) { 150.dp.toPx() }
 
     val context = LocalContext.current
     val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
@@ -5267,7 +5271,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 .clip(CircleShape)
                                 .background(if (isRecording) Color(0xFFCC2222) else PixGramBTN)
                                 .offset { IntOffset(micDragOffsetX.value.roundToInt(), 0) }
-                                .pointerInput(Unit) {
+                                .pointerInput(micCancelThresholdPx, micMaxDragPx, micLockThresholdPx) {
                                     awaitEachGesture {
                                         val down = awaitFirstDown(requireUnconsumed = false)
 
@@ -5316,14 +5320,14 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                                     change.consume()
 
                                                     if (!locked) {
-                                                        val clampedX = dragX.coerceIn(-140f, 0f)
+                                                        val clampedX = dragX.coerceIn(-micMaxDragPx, 0f)
                                                         scope.launch { micDragOffsetX.snapTo(clampedX) }
-                                                        val nowArmed = clampedX < -100f
+                                                        val nowArmed = clampedX < -micCancelThresholdPx
                                                         if (nowArmed != isArmedToCancelRecording) {
                                                             isArmedToCancelRecording = nowArmed
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                         }
-                                                        if (dragY < -150f) {
+                                                        if (dragY < -micLockThresholdPx) {
                                                             locked = true
                                                             viewModel.lockAudioRecording()
                                                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
