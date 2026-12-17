@@ -3412,17 +3412,7 @@ fun SearchRowItem(profile: ProfileObj, onClick: () -> Unit) {
                     contentScale = ContentScale.Crop
                 )
             } else {
-                Box(
-                    modifier = Modifier.fillMaxSize().background(Color(0xFF1B1B1B)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = profile.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•",
-                        color = Color.White,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                PixGramAvatarFallback(profile.name, Modifier.fillMaxSize())
             }
         }
 
