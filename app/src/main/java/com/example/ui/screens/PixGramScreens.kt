@@ -3063,6 +3063,7 @@ fun Screen6Search(viewModel: MainViewModel) {
     val query by viewModel.searchQuery.collectAsState()
     val results by viewModel.searchResults.collectAsState()
     val history by viewModel.searchHistory.collectAsState()
+    val isSearchLoading by viewModel.isSearchLoading.collectAsState()
 
     val searchFieldFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -3160,14 +3161,22 @@ fun Screen6Search(viewModel: MainViewModel) {
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Icon(Icons.Default.SearchOff, contentDescription = "No Results", tint = PixGramTEXT_DIM, modifier = Modifier.size(48.dp))
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "NATIJA YO'Q",
-                            color = PixGramTEXT_DIM,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        if (isSearchLoading) {
+                            CircularProgressIndicator(
+                                color = PixGramBF,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        } else {
+                            Icon(Icons.Default.SearchOff, contentDescription = "No Results", tint = PixGramTEXT_DIM, modifier = Modifier.size(48.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "NATIJA YO'Q",
+                                color = PixGramTEXT_DIM,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize()) {

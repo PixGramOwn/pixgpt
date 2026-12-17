@@ -178,6 +178,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _searchResults = MutableStateFlow<List<ProfileObj>>(emptyList())
     val searchResults: StateFlow<List<ProfileObj>> = _searchResults.asStateFlow()
+    private val _isSearchLoading = MutableStateFlow(false)
+    val isSearchLoading: StateFlow<Boolean> = _isSearchLoading.asStateFlow()
 
     private val _searchHistory = MutableStateFlow<List<ProfileObj>>(emptyList())
     val searchHistory: StateFlow<List<ProfileObj>> = _searchHistory.asStateFlow()
@@ -431,6 +433,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         searchRequestJob = null
         _searchQuery.value = ""
         _searchResults.value = emptyList()
+        _isSearchLoading.value = false
     }
 
     fun selectLanguage(lang: String) {
@@ -1422,8 +1425,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         searchRequestJob?.cancel()
         if (query.isBlank()) {
             _searchResults.value = emptyList()
+            _isSearchLoading.value = false
             return
         }
+        _searchResults.value = emptyList()
+        _isSearchLoading.value = true
         // Debounce typing and cancel stale requests to avoid repeated list refreshes.
         searchRequestJob = viewModelScope.launch {
             delay(280)
@@ -1443,6 +1449,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 Log.e("MainViewModel", "Search query failure", e)
                 if (requestedQuery == _searchQuery.value.trim()) {
                     _searchResults.value = emptyList()
+                }
+            } finally {
+                if (requestedQuery == _searchQuery.value.trim()) {
+                    _isSearchLoading.value = false
                 }
             }
         }
