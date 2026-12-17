@@ -765,7 +765,7 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
 
         IOSStackScreen(
             visible = screenStack.contains(AppScreen.HOME),
-            covered = activeScreen != AppScreen.HOME && activeScreen != AppScreen.SEARCH
+            covered = activeScreen != AppScreen.HOME
         ) {
             Screen5Home(viewModel)
         }
@@ -774,8 +774,14 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
         IOSStackScreen(
             visible = screenStack.contains(AppScreen.SEARCH),
             covered = false,
-            enter = fadeIn(tween(100)),
-            exit = fadeOut(tween(80))
+            enter = androidx.compose.animation.slideInVertically(
+                animationSpec = tween(340, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                initialOffsetY = { fullHeight -> fullHeight / 3 }
+            ) + fadeIn(tween(240)),
+            exit = androidx.compose.animation.slideOutVertically(
+                animationSpec = tween(220),
+                targetOffsetY = { fullHeight -> fullHeight / 5 }
+            ) + fadeOut(tween(180))
         ) {
             Screen6Search(viewModel)
         }
@@ -2208,14 +2214,14 @@ fun Screen4Profile(viewModel: MainViewModel) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color(0xFF000000).copy(alpha = 0.4f)),
+                            .background(Color(0xFF1B1B1B)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            Icons.Default.CameraAlt,
-                            contentDescription = "Camera",
-                            tint = Color.White,
-                            modifier = Modifier.size(26.dp)
+                        Text(
+                            text = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•",
+                            color = Color.White,
+                            fontSize = 38.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -3080,7 +3086,7 @@ fun Screen6Search(viewModel: MainViewModel) {
                     onValueChange = { viewModel.setSearchQuery(it) },
                     modifier = Modifier
                         .weight(1f)
-                        .height(38.dp)
+                        .height(42.dp)
                         .focusRequester(searchFieldFocusRequester)
                         .testTag("search_field"),
                     textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
@@ -3090,9 +3096,8 @@ fun Screen6Search(viewModel: MainViewModel) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(PixGramCARD, RoundedCornerShape(19.dp))
-                                .border(1.dp, PixGramBORDER_SIDEBAR, RoundedCornerShape(19.dp))
-                                .padding(horizontal = 12.dp),
+                                .background(Color(0xFF1B1B1B), RoundedCornerShape(21.dp))
+                                .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
@@ -5209,7 +5214,11 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             }
 
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF1B1B1B))
+                                    .padding(horizontal = 7.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box {
@@ -7747,7 +7756,7 @@ private fun ChatMessageField(viewModel: MainViewModel) {
     Box {
         if (inputText.isEmpty()) {
             Text(
-                text = "Xabar yozing...",
+                text = "Text message",
                 color = PixGramTEXT_HINT,
                 fontSize = 16.sp
             )
@@ -7757,10 +7766,13 @@ private fun ChatMessageField(viewModel: MainViewModel) {
             onValueChange = { viewModel.setChatInputText(it) },
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 42.dp, max = 104.dp)
+                .padding(vertical = 9.dp)
                 .testTag("message_input"),
             textStyle = androidx.compose.ui.text.TextStyle(
                 color = Color.White,
-                fontSize = 16.sp
+                fontSize = 16.sp,
+                lineHeight = 22.sp
             ),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(PixGramBF),
             maxLines = 4
