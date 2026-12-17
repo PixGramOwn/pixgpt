@@ -2360,6 +2360,7 @@ fun Screen4Profile(viewModel: MainViewModel) {
 @Composable
 fun Screen5Home(viewModel: MainViewModel) {
     val selectedLang by viewModel.selectedLanguage.collectAsState()
+    val myName by viewModel.myName.collectAsState()
     val partners by viewModel.chatPartners.collectAsState()
     var currentTab by remember { mutableStateOf("chats") } // "chats", "groups", "news", "settings"
     var showAccountSheet by remember { mutableStateOf(false) }
@@ -2422,7 +2423,19 @@ fun Screen5Home(viewModel: MainViewModel) {
                             contentScale = ContentScale.Crop
                         )
                     } else {
-                        Icon(Icons.Default.Person, contentDescription = "Me", tint = Color.White, modifier = Modifier.size(22.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color(0xFF1B1B1B)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = myName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•",
+                                color = Color.White,
+                                fontSize = 17.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
             }
@@ -6059,12 +6072,19 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                         contentScale = ContentScale.Crop
                     )
                 } else {
-                    Icon(
-                        Icons.Default.Person,
-                        contentDescription = "User icon",
-                        tint = Color.White,
-                        modifier = Modifier.size(50.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color(0xFF1B1B1B)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = nameInput.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•",
+                            color = Color.White,
+                            fontSize = 38.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
                 Box(
                     modifier = Modifier
