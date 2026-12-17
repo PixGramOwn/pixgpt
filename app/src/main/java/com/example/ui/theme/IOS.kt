@@ -1,6 +1,10 @@
 package com.example.ui.theme
 
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -116,15 +120,29 @@ val IOSEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 const val IOS_PUSH_MS = 340
 const val IOS_POP_MS = 300
 
-val iosPushEnter: EnterTransition = slideInHorizontally(
-    animationSpec = spring(dampingRatio = 1f, stiffness = 480f),
-    initialOffsetX = { it }
-)
+// Pages arrive from a short distance rather than travelling a full screen width. A small
+// scale settle and a restrained fade make the transition readable without feeling sluggish.
+val iosPushEnter: EnterTransition =
+    slideInHorizontally(
+        animationSpec = tween(330, easing = IOSEasing),
+        initialOffsetX = { (it * 0.12f).toInt() }
+    ) +
+        fadeIn(animationSpec = tween(170)) +
+        scaleIn(
+            initialScale = 0.985f,
+            animationSpec = spring(dampingRatio = 1f, stiffness = 520f)
+        )
 
-val iosPushExit: ExitTransition = slideOutHorizontally(
-    animationSpec = spring(dampingRatio = 1f, stiffness = 480f),
-    targetOffsetX = { it }
-)
+val iosPushExit: ExitTransition =
+    slideOutHorizontally(
+        animationSpec = tween(190, easing = IOSEasing),
+        targetOffsetX = { (it * 0.06f).toInt() }
+    ) +
+        fadeOut(animationSpec = tween(160)) +
+        scaleOut(
+            targetScale = 0.992f,
+            animationSpec = tween(190, easing = IOSEasing)
+        )
 
 // ───────────────────────── Press feedback ─────────────────────────
 // iOS has no ripple. A tapped row/button gets a soft light overlay that appears almost
@@ -403,10 +421,10 @@ fun IOSStackScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer { translationX = -size.width * 0.28f * cover.value }
+                .graphicsLayer { translationX = -size.width * 0.18f * cover.value }
                 .drawWithContent {
                     drawContent()
-                    val dim = 0.45f * cover.value
+                    val dim = 0.32f * cover.value
                     if (dim > 0f) drawRect(Color.Black.copy(alpha = dim))
                 }
         ) {
