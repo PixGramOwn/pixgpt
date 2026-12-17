@@ -52,6 +52,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.paint
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
@@ -3714,10 +3715,11 @@ fun Screen7Chat(viewModel: MainViewModel) {
     // Dedicated near-black chat background (per request) — kept local to this screen rather than
     // changing the shared PixGramBG constant, which every other screen also relies on.
     val chatBackgroundColor = PixGramBG
+    val chatWallpaperPainter = painterResource(id = R.drawable.pixgram_chat_wallpaper)
 
     Column(modifier = Modifier
         .fillMaxSize()
-        .chatWallpaper()
+        .paint(chatWallpaperPainter, contentScale = ContentScale.Crop)
         .swipeToBack { viewModel.closeChatThread() }
     ) {
         // CHAT HEADER TOPBAR
