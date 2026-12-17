@@ -2304,6 +2304,7 @@ fun Screen5Home(viewModel: MainViewModel) {
                             detectTapGestures(
                                 onTap = {
                                     viewModel.startEditingSettings()
+                                    viewModel.pushScreen(AppScreen.SETTINGS)
                                 },
                                 onDoubleTap = {
                                     // Double-tap the avatar to jump to the other signed-in account,
@@ -2507,39 +2508,21 @@ fun Screen5Home(viewModel: MainViewModel) {
 
     }
 
-        // iOS floating glass tab bar (replaces the old left sidebar); lists scroll underneath it. Behaviour is unchanged:
-        // chats/groups/news switch the panel, Admin and Settings push their own screens.
+        // Main navigation is intentionally limited to Chats, Groups and News.
+        // Settings opens from the profile avatar; Admin is inside the account sheet.
         val tabBarUsername by viewModel.myUsername.collectAsState()
-        val tabItems = remember(tabBarUsername) {
-            val base = listOf(
+        val tabItems = remember {
+            listOf(
                 IOSTab("chats", "Chatlar", Icons.Default.ChatBubble, "tab_chats"),
                 IOSTab("groups", "Guruhlar", Icons.Default.Group, "tab_groups"),
                 IOSTab("news", "Yangiliklar", Icons.Default.Announcement, "tab_news")
             )
-            val admin = if (tabBarUsername == "PixGram") {
-                listOf(IOSTab("admin", "Admin", Icons.Default.Security, "admin_panel_trigger"))
-            } else {
-                emptyList()
-            }
-            base + admin + IOSTab("settings", "Sozlamalar", Icons.Default.Settings, "tab_settings")
         }
         IOSTabBar(
             modifier = Modifier.align(Alignment.BottomCenter),
             tabs = tabItems,
             selectedId = currentTab,
-            onSelect = { id ->
-                when (id) {
-                    "admin" -> {
-                        viewModel.loadAdminRealData()
-                        viewModel.pushScreen(AppScreen.ADMIN_PANEL)
-                    }
-                    "settings" -> {
-                        viewModel.startEditingSettings()
-                        viewModel.pushScreen(AppScreen.SETTINGS)
-                    }
-                    else -> currentTab = id
-                }
-            }
+            onSelect = { id -> currentTab = id }
         )
 
         // Custom Animated Bottom Sheet Overlay
@@ -2793,6 +2776,52 @@ fun Screen5Home(viewModel: MainViewModel) {
                         }
                     }
                     
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color.White.copy(alpha = 0.045f))
+                            .clickable {
+                                showAccountSheet = false
+                                viewModel.startEditingSettings()
+                                viewModel.pushScreen(AppScreen.SETTINGS)
+                            }
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Settings, contentDescription = null, tint = PixGramBF)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text("Sozlamalar", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Spacer(modifier = Modifier.weight(1f))
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = PixGramTEXT_DIM)
+                    }
+
+                    if (tabBarUsername == "PixGram") {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(Color.White.copy(alpha = 0.045f))
+                                .clickable {
+                                    showAccountSheet = false
+                                    viewModel.loadAdminRealData()
+                                    viewModel.pushScreen(AppScreen.ADMIN_PANEL)
+                                }
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Security, contentDescription = null, tint = PixGramBADGE)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text("Admin panel", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                            Spacer(modifier = Modifier.weight(1f))
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, tint = PixGramTEXT_DIM)
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(16.dp))
                 }
             }
