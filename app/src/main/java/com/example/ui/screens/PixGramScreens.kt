@@ -135,20 +135,21 @@ fun getReadableDateSeparator(timestamp: Long): String {
 }
 
 fun Modifier.swipeToBack(onBack: () -> Unit): Modifier = composed {
-    val dragOffset = remember { Animatable(0f) }
+    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    var settleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val currentOnBack by rememberUpdatedState(onBack)
     val gestureScope = rememberCoroutineScope()
 
     this
         // Translation is read in the graphics layer, not in composition, so a drag does not
         // recompose the whole screen on every pointer event.
-        .graphicsLayer { translationX = dragOffset.value }
+        .graphicsLayer { translationX = dragOffsetPx }
         .pointerInput(Unit) {
             val edgeWidthPx = 28.dp.toPx()
             val backThresholdPx = 96.dp.toPx()
             val springSpec = spring<Float>(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumHigh
+                dampingRatio = 1f,
+                stiffness = 480f
             )
 
             var edge = 0 // -1 = left edge, 1 = right edge
@@ -160,7 +161,8 @@ fun Modifier.swipeToBack(onBack: () -> Unit): Modifier = composed {
                 onDragStart = { start ->
                     dragX = 0f
                     dragY = 0f
-                    startOffset = dragOffset.value
+                    settleJob?.cancel()
+                    startOffset = dragOffsetPx
                     edge = when {
                         start.x <= edgeWidthPx -> -1
                         start.x >= size.width - edgeWidthPx -> 1
@@ -188,10 +190,15 @@ fun Modifier.swipeToBack(onBack: () -> Unit): Modifier = composed {
                     dragX = 0f
                     dragY = 0f
 
-                    gestureScope.launch {
-                        // Finish the gesture from its current visual position. Animatable also
-                        // lets a new gesture interrupt this spring without jumping to its target.
-                        dragOffset.animateTo(target, animationSpec = springSpec)
+                    val fromOffset = dragOffsetPx
+                    settleJob = gestureScope.launch {
+                        // Continue from the current visual position; a new gesture cancels this
+                        // spring and takes control from the value already on screen.
+                        androidx.compose.animation.core.animate(
+                            initialValue = fromOffset,
+                            targetValue = target,
+                            animationSpec = springSpec
+                        ) { value, _ -> dragOffsetPx = value }
                         if (shouldPop) currentOnBack()
                     }
                 },
@@ -199,8 +206,13 @@ fun Modifier.swipeToBack(onBack: () -> Unit): Modifier = composed {
                     edge = 0
                     dragX = 0f
                     dragY = 0f
-                    gestureScope.launch {
-                        dragOffset.animateTo(0f, animationSpec = springSpec)
+                    val fromOffset = dragOffsetPx
+                    settleJob = gestureScope.launch {
+                        androidx.compose.animation.core.animate(
+                            initialValue = fromOffset,
+                            targetValue = 0f,
+                            animationSpec = springSpec
+                        ) { value, _ -> dragOffsetPx = value }
                     }
                 },
                 onDrag = { change, dragAmount ->
@@ -231,7 +243,7 @@ fun Modifier.swipeToBack(onBack: () -> Unit): Modifier = composed {
                                 } else {
                                     nextOffset.coerceIn(-size.width.toFloat(), 0f)
                                 }
-                                dragOffset.snapTo(boundedOffset)
+                                dragOffsetPx = boundedOffset
                             }
                         }
                     }
