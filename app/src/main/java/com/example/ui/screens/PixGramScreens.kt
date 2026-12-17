@@ -761,7 +761,10 @@ private fun SearchMorphOverlay(morph: SearchMorphState) {
         val height = source.height + (target.height - source.height) * p
         val topLeft = androidx.compose.ui.geometry.Offset(left, top)
         val capsuleSize = androidx.compose.ui.geometry.Size(width, height)
-        val corner = androidx.compose.ui.geometry.CornerRadius(height / 2f, height / 2f)
+        val sourceCorner = 10.dp.toPx()
+        val targetCorner = height / 2f
+        val interpolatedCorner = sourceCorner + (targetCorner - sourceCorner) * p
+        val corner = androidx.compose.ui.geometry.CornerRadius(interpolatedCorner, interpolatedCorner)
 
         drawRoundRect(
             color = Color.Black.copy(alpha = 0.24f),
@@ -798,8 +801,9 @@ private fun SearchMorphOverlay(morph: SearchMorphState) {
             val left = source.left + (target.left - source.left) * p
             val top = source.top + (target.top - source.top) * p
             val height = source.height + (target.height - source.height) * p
+            val contentInset = 8.dp.toPx() + (15.dp.toPx() - 8.dp.toPx()) * p
             IntOffset(
-                (left + 15.dp.toPx()).roundToInt(),
+                (left + contentInset).roundToInt(),
                 (top + (height - 28.dp.toPx()) / 2f).roundToInt()
             )
         }.height(28.dp),
@@ -809,13 +813,13 @@ private fun SearchMorphOverlay(morph: SearchMorphState) {
             Icons.Default.Search,
             contentDescription = null,
             tint = PixGramTEXT_DIM,
-            modifier = Modifier.size(19.dp)
+            modifier = Modifier.size(18.dp)
         )
-        Spacer(modifier = Modifier.width(9.dp))
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = "Qidirish",
             color = PixGramTEXT_DIM,
-            fontSize = 15.sp,
+            fontSize = 17.sp,
             maxLines = 1
         )
     }
