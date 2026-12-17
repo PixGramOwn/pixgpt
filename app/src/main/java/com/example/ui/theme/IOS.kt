@@ -35,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.node.DelegatableNode
@@ -72,6 +74,38 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+
+// ───────────────────────── Dark glass material ─────────────────────────
+//
+// Compose does not expose a portable backdrop-sampling blur for arbitrary content. This surface
+// uses a restrained translucent gradient, soft shadow, and a low-contrast highlight so text stays
+// crisp without adding a costly full-screen blur on lower-end Android devices.
+fun Modifier.iosGlassSurface(
+    shape: Shape = RoundedCornerShape(18.dp),
+    elevation: Dp = 12.dp
+): Modifier = this
+    .shadow(elevation = elevation, shape = shape, clip = false)
+    .clip(shape)
+    .background(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF28282C).copy(alpha = 0.76f),
+                Color(0xFF111114).copy(alpha = 0.90f)
+            )
+        ),
+        shape = shape
+    )
+    .border(
+        width = 0.8.dp,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.20f),
+                Color.White.copy(alpha = 0.035f)
+            )
+        ),
+        shape = shape
+    )
+
 // ───────────────────────── Motion ─────────────────────────
 // iOS push/pop feel: fast start, long soft landing. 0.32/0.72/0/1 is the curve UIKit's
 // navigation push resolves to. Only the screen's x-translation animates (GPU-friendly),
@@ -83,12 +117,12 @@ const val IOS_PUSH_MS = 340
 const val IOS_POP_MS = 300
 
 val iosPushEnter: EnterTransition = slideInHorizontally(
-    animationSpec = tween(IOS_PUSH_MS, easing = IOSEasing),
+    animationSpec = spring(dampingRatio = 1f, stiffness = 480f),
     initialOffsetX = { it }
 )
 
 val iosPushExit: ExitTransition = slideOutHorizontally(
-    animationSpec = tween(IOS_POP_MS, easing = IOSEasing),
+    animationSpec = spring(dampingRatio = 1f, stiffness = 480f),
     targetOffsetX = { it }
 )
 
@@ -362,7 +396,7 @@ fun IOSStackScreen(
 ) {
     val cover = animateFloatAsState(
         targetValue = if (covered) 1f else 0f,
-        animationSpec = tween(IOS_PUSH_MS, easing = IOSEasing),
+        animationSpec = spring(dampingRatio = 1f, stiffness = 480f),
         label = "iosCover"
     )
     AnimatedVisibility(visible = visible, enter = enter, exit = exit) {
@@ -388,27 +422,27 @@ fun IOSStackScreen(
 fun Modifier.chatWallpaper(): Modifier = this.drawBehind {
     drawRect(
         brush = Brush.verticalGradient(
-            listOf(Color(0xFF0B1424), Color(0xFF080810), Color(0xFF110B22))
+            listOf(Color(0xFF070707), Color(0xFF09090D), Color(0xFF0B090F))
         )
     )
     val base = minOf(size.width, size.height)
     drawRect(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF0A84FF).copy(alpha = 0.26f), Color.Transparent),
+            colors = listOf(Color(0xFF0A84FF).copy(alpha = 0.14f), Color.Transparent),
             center = Offset(size.width * 0.92f, size.height * 0.10f),
             radius = base * 1.0f
         )
     )
     drawRect(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF8B5CF6).copy(alpha = 0.22f), Color.Transparent),
+            colors = listOf(Color(0xFF8B5CF6).copy(alpha = 0.12f), Color.Transparent),
             center = Offset(size.width * 0.04f, size.height * 0.52f),
             radius = base * 1.05f
         )
     )
     drawRect(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF2DD4BF).copy(alpha = 0.13f), Color.Transparent),
+            colors = listOf(Color(0xFF2DD4BF).copy(alpha = 0.07f), Color.Transparent),
             center = Offset(size.width * 0.85f, size.height * 0.96f),
             radius = base * 0.9f
         )

@@ -102,6 +102,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 import androidx.compose.ui.res.painterResource
 import com.example.R
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // PERF: this used to build a brand-new SimpleDateFormat (and format 3 dates with it) on every
@@ -132,24 +133,47 @@ fun getReadableDateSeparator(timestamp: Long): String {
 }
 
 fun Modifier.swipeToBack(onBack: () -> Unit): Modifier {
-    return this.pointerInput(Unit) {
+    return this.pointerInput(onBack) {
+        val edgeWidthPx = 28.dp.toPx()
+        val backThresholdPx = 96.dp.toPx()
+        var edge = 0 // -1 = left edge, 1 = right edge, 0 = not an edge gesture
         var dragX = 0f
+        var dragY = 0f
+
         detectDragGestures(
-            onDragStart = { _ ->
+            onDragStart = { start ->
                 dragX = 0f
-            },
-            onDragEnd = {
-                // If swiped left-to-right (dragX > 200f) or right-to-left (dragX < -200f), trigger back navigation
-                if (dragX > 200f || dragX < -200f) {
-                    onBack()
+                dragY = 0f
+                edge = when {
+                    start.x <= edgeWidthPx -> -1
+                    start.x >= size.width - edgeWidthPx -> 1
+                    else -> 0
                 }
             },
-            onDragCancel = {
+            onDragEnd = {
+                val movingBack = (edge == -1 && dragX > 0f) || (edge == 1 && dragX < 0f)
+                val isHorizontal = abs(dragX) > abs(dragY) * 1.25f
+                if (edge != 0 && movingBack && isHorizontal && abs(dragX) >= backThresholdPx) {
+                    onBack()
+                }
+                edge = 0
                 dragX = 0f
+                dragY = 0f
+            },
+            onDragCancel = {
+                edge = 0
+                dragX = 0f
+                dragY = 0f
             },
             onDrag = { change, dragAmount ->
-                change.consume()
-                dragX += dragAmount.x
+                if (edge != 0) {
+                    dragX += dragAmount.x
+                    dragY += dragAmount.y
+                    val movingBack = (edge == -1 && dragX > 0f) || (edge == 1 && dragX < 0f)
+                    if (movingBack && abs(dragX) > abs(dragY)) {
+                        change.consume()
+                    }
+                }
             }
         )
     }
@@ -5744,9 +5768,15 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
     ) {
         // Topbar
         Surface(
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            color = PixGramSIDEBAR_BG,
-            border = BorderStroke(1.dp, PixGramBORDER_SIDEBAR)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .iosGlassSurface(
+                    shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+                    elevation = 8.dp
+                ),
+            color = Color.Transparent,
+            tonalElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -5850,9 +5880,12 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
 
             // Inputs card
             Card(
-                colors = CardDefaults.cardColors(containerColor = PixGramCARD),
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                modifier = Modifier.fillMaxWidth().iosGlassSurface(
+                    shape = RoundedCornerShape(18.dp),
+                    elevation = 10.dp
+                ),
+                shape = RoundedCornerShape(18.dp)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     val trimmedName = nameInput.trim()
@@ -5990,9 +6023,12 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
 
             // OTHER UTILITY SETTINGS TABS
             Card(
-                colors = CardDefaults.cardColors(containerColor = PixGramCARD),
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                modifier = Modifier.fillMaxWidth().iosGlassSurface(
+                    shape = RoundedCornerShape(18.dp),
+                    elevation = 10.dp
+                ),
+                shape = RoundedCornerShape(18.dp)
             ) {
                 Column {
                     // Safety and privacy link

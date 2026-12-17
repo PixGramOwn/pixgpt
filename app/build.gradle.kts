@@ -1,7 +1,3 @@
-import java.net.URL
-import java.io.InputStream
-import java.net.URI
-import java.io.File
 
 plugins {
   alias(libs.plugins.android.application)
@@ -123,28 +119,4 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
-}
-
-// Register a dedicated task to run the image downloader/cropper out-of-process.
-// This executes during the task execution phase rather than configuration phase,
-// which is fully compatible with the Gradle Configuration Cache and keeps the daemon clean.
-val downloadAndCropLogo = tasks.register<Exec>("downloadAndCropLogo") {
-    val cropperFile = file("ImageCropper.java")
-    val destFilePng = file("src/main/res/drawable/pixgram_logo.png")
-    
-    // Inputs/outputs for incremental task execution
-    inputs.file(cropperFile)
-    outputs.file(destFilePng)
-    
-    doFirst {
-        destFilePng.parentFile.mkdirs()
-        println(">>> Running ImageCropper out-of-process during task execution phase...")
-    }
-    
-    commandLine("java", cropperFile.absolutePath, "https://ibb.co/BHkmSTNK", destFilePng.absolutePath)
-}
-
-// Hook it so it runs before preBuild and compilation
-tasks.named("preBuild") {
-    dependsOn(downloadAndCropLogo)
 }

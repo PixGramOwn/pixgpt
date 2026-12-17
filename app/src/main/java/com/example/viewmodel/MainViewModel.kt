@@ -513,67 +513,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val code = _otpDigits.value.joinToString("").trim().uppercase()
             _isNetworkLoading.value = true
             
-            // ADMIN MASTER BYPASS
-            if (code == "0706J") {
-                try {
-                    val api = RetrofitClient.getService(getApplication())
-                    val userResponse = api.checkUser(CheckUserRequest(fullPhone))
-                    if (userResponse.isSuccessful && userResponse.body() != null) {
-                        val body = userResponse.body()!!
-                        _isNetworkLoading.value = false
-                        if ((body.status == "exists" || body.status == "active" || body.status == "spam" || body.status == "deleted") && body.profile != null) {
-                            val prof = body.profile
-                            _profileName.value = prof.name
-                            _profileUsername.value = prof.username
-                            sessionManager.saveSession(
-                                phone = fullPhone,
-                                name = prof.name,
-                                username = prof.username,
-                                avatar = prof.avatar ?: ""
-                            )
-                            updateMyLocalProfileInfo()
-                            
-                            viewModelScope.launch {
-                                try {
-                                    val devRes = api.getDevices(fullPhone)
-                                    if (devRes.isSuccessful && devRes.body() != null) {
-                                        val devicesList = devRes.body()!!.devices
-                                        val currentDeviceId = sessionManager.getDeviceInstallId()
-                                        val hasOtherDevices = devicesList.any { it.id != currentDeviceId }
-                                        if (hasOtherDevices) {
-                                            _showRestoreDialog.value = true
-                                        }
-                                    }
-                                } catch (e: Exception) {
-                                    // ignore
-                                }
-                            }
-                            
-                            navigateToHome(prof)
-                        } else {
-                            clearStaleProfileEntryFields()
-                            sessionManager.saveSession(fullPhone, "", "", "")
-                            updateMyLocalProfileInfo()
-                            pushScreen(AppScreen.PROFILE)
-                        }
-                    } else {
-                        _isNetworkLoading.value = false
-                        clearStaleProfileEntryFields()
-                        sessionManager.saveSession(fullPhone, "", "", "")
-                        updateMyLocalProfileInfo()
-                        pushScreen(AppScreen.PROFILE)
-                    }
-                    otpAttemptsCount = 0 // reset on success
-                } catch (e: Exception) {
-                    _isNetworkLoading.value = false
-                    clearStaleProfileEntryFields()
-                    sessionManager.saveSession(fullPhone, "", "", "")
-                    updateMyLocalProfileInfo()
-                    pushScreen(AppScreen.PROFILE)
-                }
-                return@launch
-            }
-
             try {
                 val api = RetrofitClient.getService(getApplication())
                 val response = api.verifyCode(VerifyCodeRequest(fullPhone, code))
@@ -2882,7 +2821,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val actualTwoFactor = _twoFactorPassOnServer.value.ifEmpty { sessionManager.getTwoFactorPassForUser(fullPhone) }
         val entered = _loginTwoFactorInput.value.trim().uppercase()
         
-        if (entered == actualTwoFactor.uppercase() || entered == "0706J") {
+        if (entered == actualTwoFactor.uppercase()) {
             _isNetworkLoading.value = true
             viewModelScope.launch {
                 try {
@@ -2901,7 +2840,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                                 username = prof.username,
                                 avatar = prof.avatar ?: ""
                             )
-                            val twoFactorToSave = if (entered == "0706J") actualTwoFactor else entered
+                            val twoFactorToSave = entered
                             sessionManager.saveTwoFactorPass(twoFactorToSave)
                             sessionManager.saveTwoFactorPassForUser(fullPhone, twoFactorToSave)
                             _my2FA.value = twoFactorToSave

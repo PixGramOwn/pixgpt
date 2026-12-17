@@ -7,7 +7,7 @@ import androidx.compose.ui.graphics.Color
 // the real iOS dark-mode system colors (systemBlue 0A84FF, systemRed FF453A, systemGreen 30D158,
 // systemGray 8E8E93, secondarySystemBackground 1C1C1E, separator 38383A ...).
 
-val PixGramBG = Color(0xFF000000)          // systemBackground (true black, like iOS dark mode)
+val PixGramBG = Color(0xFF070707)          // systemBackground (true black, like iOS dark mode)
 val PixGramCARD = Color(0xFF1C1C1E)        // secondarySystemBackground — opaque (cheaper than translucent overdraw)
 val PixGramBN = Color(0xFFFFFFFF).copy(alpha = 0.08f)
 val PixGramBF = Color(0xFF0A84FF)          // systemBlue (dark)
@@ -32,4 +32,4 @@ val IOSSeparator = Color(0xFF38383A)
 val IOSCellHighlight = Color(0xFF2C2C2E)
 val IOSFill = Color(0xFF767680).copy(alpha = 0.24f)   // search field / pill fill
 val IOSBubbleIn = Color(0xFF2A2A2D)                   // received message bubble
-val IOSChatBG = Color(0xFF000000)
+val IOSChatBG = Color(0xFF070707)
