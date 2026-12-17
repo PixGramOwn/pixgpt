@@ -125,7 +125,7 @@ const val IOS_POP_MS = 300
 val iosPushEnter: EnterTransition =
     slideInHorizontally(
         animationSpec = tween(330, easing = IOSEasing),
-        initialOffsetX = { (it * 0.12f).toInt() }
+        initialOffsetX = { (it * 0.18f).toInt() }
     ) +
         fadeIn(animationSpec = tween(170)) +
         scaleIn(
@@ -136,7 +136,7 @@ val iosPushEnter: EnterTransition =
 val iosPushExit: ExitTransition =
     slideOutHorizontally(
         animationSpec = tween(190, easing = IOSEasing),
-        targetOffsetX = { (it * 0.06f).toInt() }
+        targetOffsetX = { (it * 0.08f).toInt() }
     ) +
         fadeOut(animationSpec = tween(160)) +
         scaleOut(
