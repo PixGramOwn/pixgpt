@@ -187,6 +187,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // INPUT AND MIC STATES
     private val _chatInputText = MutableStateFlow("")
     val chatInputText: StateFlow<String> = _chatInputText.asStateFlow()
+    // The full draft is observed only by ChatMessageField. The large chat screen observes this
+    // distinct boolean so typing a character does not recompose the entire 2,500-line screen.
+    val chatInputHasText: StateFlow<Boolean> = _chatInputText
+        .map { it.isNotBlank() }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     private val _isRecording = MutableStateFlow(false)
     val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
