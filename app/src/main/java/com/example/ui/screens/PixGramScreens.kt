@@ -5272,7 +5272,9 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                                 val item = if (clip != null && clip.itemCount > 0) clip.getItemAt(0) else null
                                                 val imageUri = item?.uri ?: item?.intent?.data
                                                 val mime = imageUri?.let { context.contentResolver.getType(it) }
-                                                if (imageUri != null && mime?.startsWith("image/") == true) {
+                                                val isImageClip = clip?.description?.hasMimeType("image/*") == true ||
+                                                    mime?.startsWith("image/") == true
+                                                if (imageUri != null && isImageClip) {
                                                     viewModel.attachImages(listOf(imageUri))
                                                 } else {
                                                     android.widget.Toast.makeText(
