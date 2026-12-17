@@ -5471,18 +5471,24 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
                                                     as? android.content.ClipboardManager
                                                 val clip = clipboard?.primaryClip
-                                                val item = if (clip != null && clip.itemCount > 0) clip.getItemAt(0) else null
-                                                val uriFromText = item?.text?.toString()?.trim()?.let { raw ->
-                                                    runCatching { Uri.parse(raw) }.getOrNull()?.takeIf {
-                                                        it.scheme == "content" || it.scheme == "file"
-                                                    }
-                                                }
-                                                val imageUri = item?.uri ?: item?.intent?.data ?: uriFromText
-                                                val mime = imageUri?.let { context.contentResolver.getType(it) }
-                                                val isImageClip = clip?.description?.hasMimeType("image/*") == true ||
-                                                    mime?.startsWith("image/") == true
-                                                if (imageUri != null && isImageClip) {
-                                                    viewModel.attachImages(listOf(imageUri))
+                                                val imageUris = clip?.let { clipData ->
+                                                    (0 until clipData.itemCount).mapNotNull { index ->
+                                                        val clipItem = clipData.getItemAt(index)
+                                                        val uriFromText = clipItem.text?.toString()?.trim()?.let { raw ->
+                                                            runCatching { Uri.parse(raw) }.getOrNull()?.takeIf {
+                                                                it.scheme == "content" || it.scheme == "file"
+                                                            }
+                                                        }
+                                                        val candidate = clipItem.uri ?: clipItem.intent?.data ?: uriFromText
+                                                        val mime = candidate?.let { context.contentResolver.getType(it) }
+                                                        candidate?.takeIf {
+                                                            clipData.description.hasMimeType("image/*") ||
+                                                                mime?.startsWith("image/") == true
+                                                        }
+                                                    }.distinct()
+                                                }.orEmpty()
+                                                if (imageUris.isNotEmpty()) {
+                                                    viewModel.attachImages(imageUris)
                                                 } else {
                                                     android.widget.Toast.makeText(
                                                         context,
