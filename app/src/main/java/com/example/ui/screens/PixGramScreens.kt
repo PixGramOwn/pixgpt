@@ -6511,10 +6511,12 @@ fun ScreenLinkedDevices(viewModel: MainViewModel) {
                 )
                 
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = PixGramCARD),
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 8.dp)
+                        .iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 8.dp),
+                    shape = RoundedCornerShape(18.dp)
                 ) {
                     Row(
                         modifier = Modifier.padding(16.dp),
@@ -6557,10 +6559,12 @@ fun ScreenLinkedDevices(viewModel: MainViewModel) {
                 var showShareMenu by remember { mutableStateOf(false) }
                 Box {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = PixGramCARD),
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { showShareMenu = true }
+                            .iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 8.dp)
+                            .clickable { showShareMenu = true },
+                        shape = RoundedCornerShape(18.dp)
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
@@ -6692,8 +6696,7 @@ fun ScreenPasscodeLock(viewModel: MainViewModel) {
                         Box(
                             modifier = Modifier
                                 .size(70.dp)
-                                .clip(CircleShape)
-                                .background(PixGramCARD)
+                                .iosGlassSurface(shape = CircleShape, elevation = 5.dp)
                                 .clickable {
                                     when (digit) {
                                         "O'chirish" -> {
@@ -6720,8 +6723,7 @@ fun ScreenPasscodeLock(viewModel: MainViewModel) {
                                             }
                                         }
                                     }
-                                }
-                                .border(1.dp, PixGramBORDER_SIDEBAR, CircleShape),
+                                },
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -6989,7 +6991,7 @@ fun ScreenAdminPanel(viewModel: MainViewModel) {
     LaunchedEffect(Unit) {
         while (true) {
             viewModel.loadAdminRealData()
-            delay(2000)
+            delay(10000)
         }
     }
 
@@ -7066,12 +7068,9 @@ fun ScreenAdminPanel(viewModel: MainViewModel) {
                                 viewModel.pushScreen(AppScreen.ADMIN_USER_LIST)
                             }
                             .testTag("admin_box_accounts")
-                            .border(
-                                BorderStroke(1.dp, PixGramBORDER_SIDEBAR),
-                                RoundedCornerShape(20.dp)
-                            ),
+                            .iosGlassSurface(shape = RoundedCornerShape(20.dp), elevation = 9.dp),
                         shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = PixGramCARD)
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                     ) {
                         Column(
                             modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -7104,12 +7103,9 @@ fun ScreenAdminPanel(viewModel: MainViewModel) {
                                 viewModel.pushScreen(AppScreen.ADMIN_USER_LIST)
                             }
                             .testTag("admin_box_spam")
-                            .border(
-                                BorderStroke(1.dp, PixGramBORDER_SIDEBAR),
-                                RoundedCornerShape(20.dp)
-                            ),
+                            .iosGlassSurface(shape = RoundedCornerShape(20.dp), elevation = 9.dp),
                         shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = PixGramCARD)
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                     ) {
                         Column(
                             modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -7147,12 +7143,9 @@ fun ScreenAdminPanel(viewModel: MainViewModel) {
                                 viewModel.pushScreen(AppScreen.ADMIN_USER_LIST)
                             }
                             .testTag("admin_box_afk")
-                            .border(
-                                BorderStroke(1.dp, PixGramBORDER_SIDEBAR),
-                                RoundedCornerShape(20.dp)
-                            ),
+                            .iosGlassSurface(shape = RoundedCornerShape(20.dp), elevation = 9.dp),
                         shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = PixGramCARD)
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                     ) {
                         Column(
                             modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -7185,12 +7178,9 @@ fun ScreenAdminPanel(viewModel: MainViewModel) {
                                 viewModel.pushScreen(AppScreen.ADMIN_USER_LIST)
                             }
                             .testTag("admin_box_deleted")
-                            .border(
-                                BorderStroke(1.dp, PixGramBORDER_SIDEBAR),
-                                RoundedCornerShape(20.dp)
-                            ),
+                            .iosGlassSurface(shape = RoundedCornerShape(20.dp), elevation = 9.dp),
                         shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = PixGramCARD)
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                     ) {
                         Column(
                             modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -7224,12 +7214,9 @@ fun ScreenAdminPanel(viewModel: MainViewModel) {
                             viewModel.pushScreen(AppScreen.ADMIN_USER_LIST)
                         }
                         .testTag("admin_box_complaints")
-                        .border(
-                            BorderStroke(1.dp, PixGramBORDER_SIDEBAR),
-                            RoundedCornerShape(20.dp)
-                        ),
+                        .iosGlassSurface(shape = RoundedCornerShape(20.dp), elevation = 9.dp),
                     shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = PixGramCARD)
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -7266,7 +7253,7 @@ fun ScreenAdminUserList(viewModel: MainViewModel) {
     LaunchedEffect(Unit) {
         while (true) {
             viewModel.loadAdminRealData()
-            delay(2000)
+            delay(10000)
         }
     }
 
@@ -7337,12 +7324,9 @@ fun ScreenAdminUserList(viewModel: MainViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(14.dp)
-                        .border(
-                            BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-                            RoundedCornerShape(16.dp)
-                        ),
+                        .iosGlassSurface(shape = RoundedCornerShape(16.dp), elevation = 7.dp),
                     shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.03f))
+                    colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -7381,18 +7365,15 @@ fun ScreenAdminUserList(viewModel: MainViewModel) {
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { viewModel.setSelectedAdminUser(user) }
-                                .border(
-                                    BorderStroke(
-                                        width = 1.dp,
-                                        color = if (isSelected) PixGramONLINE else Color.White.copy(alpha = 0.08f)
-                                    ),
-                                    RoundedCornerShape(16.dp)
-                                ),
+                                .iosGlassSurface(shape = RoundedCornerShape(16.dp), elevation = 7.dp)
+                                .then(
+                                    if (isSelected) Modifier.border(
+                                        1.dp, PixGramONLINE.copy(alpha = 0.28f), RoundedCornerShape(16.dp)
+                                    ) else Modifier
+                                )
+                                .clickable { viewModel.setSelectedAdminUser(user) },
                             shape = RoundedCornerShape(16.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.03f)
-                            )
+                            colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                         ) {
                             Row(
                                 modifier = Modifier.padding(16.dp),
@@ -7448,12 +7429,12 @@ fun ScreenAdminUserList(viewModel: MainViewModel) {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(
-                                BorderStroke(1.dp, Color.White.copy(alpha = 0.1f)),
-                                RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                            .iosGlassSurface(
+                                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                                elevation = 18.dp
                             ),
                         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                        colors = CardDefaults.cardColors(containerColor = PixGramSIDEBAR_BG.copy(alpha = 0.95f))
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent)
                     ) {
                         Column(modifier = Modifier.padding(24.dp).navigationBarsPadding()) {
                             Text(
@@ -7610,10 +7591,11 @@ fun ScreenAdminComplaintsDetail(viewModel: MainViewModel) {
                 ) {
                     items(complaints) { complaint ->
                         Card(
-                            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.04f)),
+                            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                             shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(1.dp, PixGramBN.copy(alpha = 0.4f)),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .iosGlassSurface(shape = RoundedCornerShape(20.dp), elevation = 8.dp)
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Row(
