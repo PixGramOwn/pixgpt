@@ -4958,7 +4958,11 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         }
                     }
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CircleShape)
+                            .background(Color(0xFF1B1B1B))
+                            .padding(horizontal = 7.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (isRecording) {
@@ -5230,9 +5234,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF1B1B1B))
-                                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                                    .padding(horizontal = 2.dp, vertical = 1.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Box {
@@ -5336,7 +5338,10 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                                     Box(
                                                         modifier = Modifier
                                                             .size(44.dp)
+                                                            .shadow(5.dp, CircleShape)
                                                             .clip(CircleShape)
+                                                            .background(Color.White.copy(alpha = 0.055f))
+                                                            .border(0.8.dp, Color.White.copy(alpha = 0.16f), CircleShape)
                                                             .clickable {
                                                                 showStickerPicker = false
                                                                 val wasEmpty = inputText.isBlank()
