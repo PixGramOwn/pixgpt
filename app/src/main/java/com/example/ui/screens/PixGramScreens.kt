@@ -15,6 +15,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -752,64 +753,73 @@ private fun SearchMorphOverlay(morph: SearchMorphState) {
     val target = morph.targetBounds ?: return
     if (!morph.isActive || source.width <= 0f || source.height <= 0f) return
 
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val sourceWidth = with(density) { source.width.toDp() }
-    val sourceHeight = with(density) { source.height.toDp() }
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val p = morph.progress.coerceIn(0f, 1f)
+        val left = source.left + (target.left - source.left) * p
+        val top = source.top + (target.top - source.top) * p
+        val width = source.width + (target.width - source.width) * p
+        val height = source.height + (target.height - source.height) * p
+        val topLeft = androidx.compose.ui.geometry.Offset(left, top)
+        val capsuleSize = androidx.compose.ui.geometry.Size(width, height)
+        val corner = androidx.compose.ui.geometry.CornerRadius(height / 2f, height / 2f)
 
-    Box(
-        modifier = Modifier
-            .offset {
-                IntOffset(source.left.roundToInt(), source.top.roundToInt())
-            }
-            .size(sourceWidth, sourceHeight)
-            .graphicsLayer {
-                val p = morph.progress.coerceIn(0f, 1f)
-                translationX = (target.left - source.left) * p
-                translationY = (target.top - source.top) * p
-                scaleX = 1f + ((target.width / source.width) - 1f) * p
-                scaleY = 1f + ((target.height / source.height) - 1f) * p
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
-            }
-            .shadow(14.dp, CircleShape)
-            .clip(CircleShape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF29292D).copy(alpha = 0.98f),
-                        Color(0xFF151518).copy(alpha = 0.98f)
-                    )
-                )
-            )
-            .border(
-                0.8.dp,
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.045f))
-                ),
-                CircleShape
+        drawRoundRect(
+            color = Color.Black.copy(alpha = 0.24f),
+            topLeft = androidx.compose.ui.geometry.Offset(left, top + 3.dp.toPx()),
+            size = capsuleSize,
+            cornerRadius = corner
+        )
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFF29292D).copy(alpha = 0.98f), Color(0xFF151518).copy(alpha = 0.98f)),
+                startY = top,
+                endY = top + height
             ),
-        contentAlignment = Alignment.CenterStart
+            topLeft = topLeft,
+            size = capsuleSize,
+            cornerRadius = corner
+        )
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.045f)),
+                startY = top,
+                endY = top + height
+            ),
+            topLeft = topLeft,
+            size = capsuleSize,
+            cornerRadius = corner,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.8.dp.toPx())
+        )
+    }
+
+    Row(
+        modifier = Modifier.offset {
+            val p = morph.progress.coerceIn(0f, 1f)
+            val left = source.left + (target.left - source.left) * p
+            val top = source.top + (target.top - source.top) * p
+            val height = source.height + (target.height - source.height) * p
+            IntOffset(
+                (left + 15.dp.toPx()).roundToInt(),
+                (top + (height - 28.dp.toPx()) / 2f).roundToInt()
+            )
+        }.height(28.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.Default.Search,
-                contentDescription = null,
-                tint = PixGramTEXT_DIM,
-                modifier = Modifier.size(19.dp)
-            )
-            Spacer(modifier = Modifier.width(9.dp))
-            Text(
-                text = "Qidirish",
-                color = PixGramTEXT_DIM,
-                fontSize = 15.sp,
-                maxLines = 1
-            )
-        }
+        Icon(
+            Icons.Default.Search,
+            contentDescription = null,
+            tint = PixGramTEXT_DIM,
+            modifier = Modifier.size(19.dp)
+        )
+        Spacer(modifier = Modifier.width(9.dp))
+        Text(
+            text = "Qidirish",
+            color = PixGramTEXT_DIM,
+            fontSize = 15.sp,
+            maxLines = 1
+        )
     }
 }
-
 @Composable
 fun AppNavigationContainer(viewModel: MainViewModel) {
     val searchMorph = remember { SearchMorphState() }
@@ -829,7 +839,7 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
                 androidx.compose.animation.core.animate(
                     initialValue = 0f,
                     targetValue = 1f,
-                    animationSpec = tween(390, easing = FastOutSlowInEasing)
+                    animationSpec = tween(430, easing = CubicBezierEasing(0.22f, 0.82f, 0.2f, 1f))
                 ) { value, _ ->
                     searchMorph.progress = value
                 }
@@ -1480,6 +1490,55 @@ fun rememberDecodedImage(base64Str: String?): androidx.compose.ui.graphics.Image
 }
 
 @Composable
+private fun PixGramAvatarFallback(displayName: String?, modifier: Modifier = Modifier) {
+    val normalizedName = displayName?.trim().orEmpty()
+    val initials = remember(normalizedName) {
+        normalizedName
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+            .take(2)
+            .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+            .joinToString("")
+            .ifEmpty { "P" }
+    }
+    val palette = remember(normalizedName) {
+        val palettes = listOf(
+            listOf(Color(0xFF477AA8), Color(0xFF243E68)),
+            listOf(Color(0xFF8B5C9E), Color(0xFF493C78)),
+            listOf(Color(0xFF3F8C83), Color(0xFF245A69)),
+            listOf(Color(0xFFB06D62), Color(0xFF69405D)),
+            listOf(Color(0xFF9A844B), Color(0xFF5E4B45)),
+            listOf(Color(0xFF52749B), Color(0xFF344A78))
+        )
+        val seed = normalizedName.ifBlank { "PixGram" }.hashCode() and Int.MAX_VALUE
+        palettes[seed % palettes.size]
+    }
+
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Brush.linearGradient(palette)),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(1.dp)
+                .border(0.9.dp, Color.White.copy(alpha = 0.20f), CircleShape)
+        )
+        BoxWithConstraints {
+            Text(
+                text = initials,
+                color = Color.White,
+                fontSize = (maxWidth.value * if (initials.length > 1) 0.30f else 0.42f).coerceIn(15f, 44f).sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = if (initials.length > 1) 0.5.sp else 0.sp
+            )
+        }
+    }
+}
+
+@Composable
 fun PixGramAvatar(
     avatarBase64: String?,
     modifier: Modifier = Modifier,
@@ -1508,27 +1567,7 @@ fun PixGramAvatar(
                     contentScale = ContentScale.Crop
                 )
             } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(0xFF1B1B1B)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    BoxWithConstraints {
-                        val initial = displayName
-                            ?.trim()
-                            ?.firstOrNull()
-                            ?.uppercaseChar()
-                            ?.toString()
-                            ?: "•"
-                        Text(
-                            text = initial,
-                            color = Color.White,
-                            fontSize = (maxWidth.value * 0.42f).coerceIn(16f, 56f).sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+                PixGramAvatarFallback(displayName, Modifier.fillMaxSize())
             }
         }
         
@@ -2338,19 +2377,7 @@ fun Screen4Profile(viewModel: MainViewModel) {
                         contentScale = ContentScale.Crop
                     )
                 } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color(0xFF1B1B1B)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•",
-                            color = Color.White,
-                            fontSize = 38.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                    PixGramAvatarFallback(name, Modifier.fillMaxSize())
                 }
             }
 
@@ -2550,19 +2577,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                             contentScale = ContentScale.Crop
                         )
                     } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color(0xFF1B1B1B)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = myName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•",
-                                color = Color.White,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                        PixGramAvatarFallback(myName, Modifier.fillMaxSize())
                     }
                 }
             }
@@ -3272,7 +3287,15 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color(0xFF1B1B1B), RoundedCornerShape(21.dp))
+                                .background(
+                                    Brush.verticalGradient(listOf(Color(0xFF29292D), Color(0xFF151518))),
+                                    RoundedCornerShape(21.dp)
+                                )
+                                .border(
+                                    0.8.dp,
+                                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.045f))),
+                                    RoundedCornerShape(21.dp)
+                                )
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -5181,7 +5204,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(CircleShape)
-                            .background(Color(0xFF1B1B1B))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF232327), Color(0xFF18181B))))
+                            .border(
+                                0.9.dp,
+                                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.035f))),
+                                CircleShape
+                            )
                             .padding(horizontal = 7.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -5540,55 +5568,15 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                             modifier = Modifier.size(22.dp)
                                         )
                                     }
-                                    DropdownMenu(
-                                        expanded = showStickerPicker,
-                                        onDismissRequest = { showStickerPicker = false },
-                                        modifier = Modifier
-                                            .background(Color(0xFF1B1B1B), RoundedCornerShape(18.dp))
-                                            .padding(8.dp)
-                                    ) {
-                                        Text(
-                                            "Stickerlar",
-                                            color = Color.White.copy(alpha = 0.7f),
-                                            fontSize = 12.sp,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        )
-                                        val stickerRows = listOf(
-                                            listOf("🥹", "🫶", "💗", "✨"),
-                                            listOf("😽", "❤️‍🔥", "🌷", "🎀"),
-                                            listOf("🧸", "🫠", "😎", "💌")
-                                        )
-                                        stickerRows.forEach { stickerRow ->
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                stickerRow.forEach { sticker ->
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(50.dp)
-                                                            .shadow(7.dp, RoundedCornerShape(17.dp))
-                                                            .clip(RoundedCornerShape(17.dp))
-                                                            .background(
-                                                                Brush.verticalGradient(
-                                                                    listOf(
-                                                                        Color.White.copy(alpha = 0.13f),
-                                                                        Color.White.copy(alpha = 0.045f)
-                                                                    )
-                                                                )
-                                                            )
-                                                            .border(0.8.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(17.dp))
-                                                            .clickable {
-                                                                showStickerPicker = false
-                                                                viewModel.sendStickerMessage(sticker)
-                                                            },
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Text(sticker, fontSize = 32.sp)
-                                                    }
-                                                }
+                                    if (showStickerPicker) {
+                                        StickerPickerSheet(
+                                            ownerKey = myPhone,
+                                            onDismiss = { showStickerPicker = false },
+                                            onStickerSelected = { sticker ->
+                                                showStickerPicker = false
+                                                viewModel.sendStickerMessage(sticker)
                                             }
-                                        }
+                                        )
                                     }
                                 }
                             }
@@ -6319,19 +6307,7 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                         contentScale = ContentScale.Crop
                     )
                 } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color(0xFF1B1B1B)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = nameInput.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•",
-                            color = Color.White,
-                            fontSize = 38.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                    PixGramAvatarFallback(nameInput, Modifier.fillMaxSize())
                 }
                 Box(
                     modifier = Modifier
@@ -8090,19 +8066,274 @@ fun ScreenAdminComplaintsDetail(viewModel: MainViewModel) {
     }
 }
 
+
+private data class PixGramStickerPack(
+    val id: String,
+    val title: String,
+    val stickers: List<String>
+)
+
+private val PIXGRAM_STICKER_PACKS = listOf(
+    PixGramStickerPack("reactions", "Reaksiyalar", listOf("😂", "🥹", "😭", "😅", "😮‍💨", "🙃", "😎", "🤔", "🤩", "🫡", "👀", "💯")),
+    PixGramStickerPack("love", "Mehr", listOf("🫶", "💗", "❤️", "💘", "💌", "💕", "💞", "❤️‍🔥", "🥰", "😘", "🎀", "🌷")),
+    PixGramStickerPack("animals", "Hayvonlar", listOf("🐱", "🐻", "🐼", "🐸", "🐰", "🦊", "🐣", "🐧", "🐨", "🐹", "🐯", "🦋")),
+    PixGramStickerPack("nature", "Tabiat", listOf("☕", "🌙", "☁️", "🌻", "🌈", "✨", "💫", "🧸", "🍓", "🍒", "🌿", "🌼")),
+    PixGramStickerPack("daily", "Kundalik", listOf("💻", "📚", "🧠", "💡", "🚀", "🎨", "✍️", "📌", "🗓️", "⏰", "🎧", "🎮")),
+    PixGramStickerPack("celebrate", "Bayram", listOf("🎉", "🎂", "🎁", "🥳", "🎄", "🎈", "🏆", "🌟", "🎊", "🎆", "🎇", "🥇"))
+)
+
+private fun recentStickerPreferenceKey(ownerKey: String): String {
+    val stableOwner = ownerKey.ifBlank { "guest" }
+    return "recent_" + (stableOwner.hashCode() and Int.MAX_VALUE)
+}
+
+private fun readRecentPixGramStickers(context: android.content.Context, ownerKey: String): List<String> {
+    val raw = context.getSharedPreferences(
+        "pixgram_sticker_history",
+        android.content.Context.MODE_PRIVATE
+    ).getString(recentStickerPreferenceKey(ownerKey), "[]") ?: "[]"
+    return runCatching {
+        val values = org.json.JSONArray(raw)
+        (0 until values.length())
+            .mapNotNull { values.optString(it).takeIf { value -> value.isNotBlank() } }
+            .distinct()
+            .take(24)
+    }.getOrDefault(emptyList())
+}
+
+private fun writeRecentPixGramStickers(
+    context: android.content.Context,
+    ownerKey: String,
+    stickers: List<String>
+) {
+    context.getSharedPreferences(
+        "pixgram_sticker_history",
+        android.content.Context.MODE_PRIVATE
+    ).edit()
+        .putString(recentStickerPreferenceKey(ownerKey), org.json.JSONArray(stickers).toString())
+        .apply()
+}
+
+@Composable
+private fun StickerPickerSheet(
+    ownerKey: String,
+    onDismiss: () -> Unit,
+    onStickerSelected: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var recentStickers by remember(ownerKey) {
+        mutableStateOf(readRecentPixGramStickers(context, ownerKey))
+    }
+    var selectedCategory by remember(ownerKey) {
+        mutableStateOf(PIXGRAM_STICKER_PACKS.first().id)
+    }
+    val selectedPack = PIXGRAM_STICKER_PACKS.firstOrNull { it.id == selectedCategory }
+    val shownStickers = if (selectedCategory == "recent") recentStickers else selectedPack?.stickers.orEmpty()
+    val sheetShape = RoundedCornerShape(28.dp)
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.48f))
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null
+                    ) { onDismiss() }
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                    .heightIn(max = 610.dp)
+                    .clip(sheetShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xFF25252A).copy(alpha = 0.99f), Color(0xFF151518).copy(alpha = 0.99f))
+                        )
+                    )
+                    .border(
+                        0.9.dp,
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.045f))
+                        ),
+                        sheetShape
+                    )
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null
+                    ) { }
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .width(38.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.24f))
+                )
+                Spacer(modifier = Modifier.height(13.dp))
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Stikerlar", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                        Text("PixGram to‘plamlari", color = Color.White.copy(alpha = 0.56f), fontSize = 12.sp)
+                    }
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Yopish", tint = Color.White.copy(alpha = 0.76f))
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(13.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    (PIXGRAM_STICKER_PACKS.map { it.id to it.title } + ("recent" to "Oxirgilar")).forEach { item ->
+                        val id = item.first
+                        val title = item.second
+                        val selected = selectedCategory == id
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(if (selected) PixGramBTN.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.055f))
+                                .border(
+                                    0.8.dp,
+                                    if (selected) Color.White.copy(alpha = 0.17f) else Color.White.copy(alpha = 0.075f),
+                                    RoundedCornerShape(18.dp)
+                                )
+                                .clickable { selectedCategory = id }
+                                .padding(horizontal = 13.dp, vertical = 9.dp)
+                        ) {
+                            Text(
+                                text = title,
+                                color = Color.White.copy(alpha = if (selected) 1f else 0.72f),
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (selectedCategory == "recent") "So‘nggi ishlatilganlar" else selectedPack?.title ?: "Stikerlar",
+                        color = Color.White.copy(alpha = 0.83f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (selectedCategory == "recent" && recentStickers.isNotEmpty()) {
+                        TextButton(
+                            onClick = {
+                                recentStickers = emptyList()
+                                writeRecentPixGramStickers(context, ownerKey, emptyList())
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = null, tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(15.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Tozalash", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp)
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    if (shownStickers.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().height(128.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "Hozircha ishlatilgan stickerlar yo‘q",
+                                color = Color.White.copy(alpha = 0.5f),
+                                fontSize = 13.sp
+                            )
+                        }
+                    } else {
+                        shownStickers.chunked(4).forEach { stickerRow ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                stickerRow.forEach { sticker ->
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    listOf(Color.White.copy(alpha = 0.105f), Color.White.copy(alpha = 0.035f))
+                                                )
+                                            )
+                                            .border(0.8.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
+                                            .clickable {
+                                                val updated = (listOf(sticker) + recentStickers.filterNot { it == sticker }).take(24)
+                                                recentStickers = updated
+                                                writeRecentPixGramStickers(context, ownerKey, updated)
+                                                onStickerSelected(sticker)
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(text = sticker, fontSize = 34.sp)
+                                    }
+                                }
+                                repeat(4 - stickerRow.size) {
+                                    Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 // The message text field lives in its own composable so that reading the (fast-changing) input
 // text only recomposes THIS tiny function — not the whole chat screen — on every keystroke.
 @Composable
 private fun ChatMessageField(viewModel: MainViewModel) {
     val inputText by viewModel.chatInputText.collectAsState()
-    Box {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 42.dp, max = 108.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
         if (inputText.isEmpty()) {
             Text(
                 text = "Text message",
                 color = Color(0xFFB7B7B7),
-                fontFamily = FontFamily.Serif,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Medium
+                fontFamily = FontFamily.SansSerif,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
+                modifier = Modifier.padding(start = 2.dp)
             )
         }
         BasicTextField(
@@ -8110,13 +8341,14 @@ private fun ChatMessageField(viewModel: MainViewModel) {
             onValueChange = { viewModel.setChatInputText(it) },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 42.dp, max = 96.dp)
+                .heightIn(min = 42.dp, max = 108.dp)
                 .padding(vertical = 7.dp)
                 .testTag("message_input"),
             textStyle = androidx.compose.ui.text.TextStyle(
                 color = Color.White,
-                fontSize = 17.sp,
-                lineHeight = 23.sp
+                fontFamily = FontFamily.SansSerif,
+                fontSize = 16.sp,
+                lineHeight = 22.sp
             ),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(PixGramBF),
             maxLines = 4
