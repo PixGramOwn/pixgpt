@@ -5505,7 +5505,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                         onClick = { showStickerPicker = true },
                                         modifier = Modifier.size(36.dp).testTag("sticker_picker_button")
                                     ) {
-                                        Text("☺", color = Color.White.copy(alpha = 0.78f), fontSize = 23.sp)
+                                        Icon(
+                                            Icons.Default.EmojiEmotions,
+                                            contentDescription = "Stikerlar",
+                                            tint = Color.White.copy(alpha = 0.78f),
+                                            modifier = Modifier.size(22.dp)
+                                        )
                                     }
                                     DropdownMenu(
                                         expanded = showStickerPicker,
@@ -8062,8 +8067,10 @@ private fun ChatMessageField(viewModel: MainViewModel) {
         if (inputText.isEmpty()) {
             Text(
                 text = "Text message",
-                color = PixGramTEXT_HINT,
-                fontSize = 17.sp
+                color = Color(0xFFB7B7B7),
+                fontFamily = FontFamily.Serif,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Medium
             )
         }
         BasicTextField(
