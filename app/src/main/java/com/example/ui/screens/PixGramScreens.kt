@@ -2570,16 +2570,18 @@ fun Screen5Home(viewModel: MainViewModel) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(enabled = false) {} // prevent touch pass-through
-                    .border(
-                        BorderStroke(1.dp, PixGramBORDER_SIDEBAR.copy(alpha = 0.5f)),
-                        RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)
+                    .iosGlassSurface(
+                        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+                        elevation = 20.dp
                     ),
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                colors = CardDefaults.cardColors(containerColor = PixGramSIDEBAR_BG.copy(alpha = 0.95f))
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(max = 620.dp)
+                        .verticalScroll(rememberScrollState())
                         .padding(24.dp)
                         .navigationBarsPadding(),
                     horizontalAlignment = Alignment.CenterHorizontally
