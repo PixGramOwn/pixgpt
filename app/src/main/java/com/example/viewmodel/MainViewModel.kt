@@ -2267,14 +2267,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val bytes = Base64.decode(base64Wav, Base64.DEFAULT)
                 val context: Context = getApplication()
-                tempPlayingFile = File.createTempFile(
+                val preparedFile = File.createTempFile(
                     "playing_voice_${msgId}_",
                     ".mp4",
                     context.cacheDir
                 )
-                tempPlayingFile.writeBytes(bytes)
-
-                val preparedFile = tempPlayingFile
+                tempPlayingFile = preparedFile
+                preparedFile.writeBytes(bytes)
                 withContext(Dispatchers.Main) {
                     // The user may have tapped another voice message while Base64 decoding or
                     // disk I/O was in progress. Never allow an old request to replace the new one.
