@@ -6212,20 +6212,21 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
 
     val context = LocalContext.current
     var errorMsg by remember { mutableStateOf("") }
-    
+    var isAvatarProcessing by remember { mutableStateOf(false) }
+
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
         onResult = { uri ->
             if (uri != null) {
-                try {
-                    val inputStream = context.contentResolver.openInputStream(uri)
-                    val bytes = inputStream?.readBytes()
-                    if (bytes != null) {
-                        val base64 = Base64.encodeToString(bytes, Base64.DEFAULT).replace("\n", "")
-                        avatarBase64State = base64
+                isAvatarProcessing = true
+                errorMsg = ""
+                viewModel.compressAvatarForSettings(context, uri) { encoded ->
+                    isAvatarProcessing = false
+                    if (encoded.isNullOrEmpty()) {
+                        errorMsg = "Rasmni tayyorlashda xatolik yuz berdi"
+                    } else {
+                        avatarBase64State = encoded
                     }
-                } catch (e: Exception) {
-                    errorMsg = "Rasm yuklashda xatolik yuz berdi"
                 }
             }
         }
@@ -6309,18 +6310,33 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                 } else {
                     PixGramAvatarFallback(nameInput, Modifier.fillMaxSize())
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.3f)),
-                    contentAlignment = Alignment.BottomCenter
-                ) {
-                    Text(
-                        text = "O'zg.",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(bottom = 6.dp)
-                    )
+                if (isAvatarProcessing) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.42f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = Color.White,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.22f)),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        Text(
+                            text = "O'zg.",
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                    }
                 }
             }
 
@@ -6464,7 +6480,7 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                 ),
                 // Disabled both when the form itself isn't valid yet, AND while a previous save is
                 // still in flight — this prevents double-tapping "Saqlash" and firing the request twice.
-                enabled = isFormValid && !isNetworkLoading,
+                enabled = isFormValid && !isNetworkLoading && !isAvatarProcessing,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
