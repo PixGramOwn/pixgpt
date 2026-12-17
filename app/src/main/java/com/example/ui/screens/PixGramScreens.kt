@@ -3068,8 +3068,9 @@ fun Screen6Search(viewModel: MainViewModel) {
     val searchFieldFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
-        // Auto-focus the input and pop the keyboard up the moment this screen appears, so the
-        // person can start typing straight away instead of having to tap the field first.
+        // Let the search sheet finish its first layout/slide before opening the IME. Starting
+        // both animations in the same frame caused a noticeable hitch on slower devices.
+        delay(180)
         searchFieldFocusRequester.requestFocus()
         keyboardController?.show()
     }
@@ -3091,7 +3092,10 @@ fun Screen6Search(viewModel: MainViewModel) {
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { viewModel.popScreen() }) {
+                IconButton(onClick = {
+                    keyboardController?.hide()
+                    viewModel.popScreen()
+                }) {
                     Icon(Icons.Default.ChevronLeft, contentDescription = "Back", tint = PixGramBF, modifier = Modifier.size(34.dp))
                 }
 
