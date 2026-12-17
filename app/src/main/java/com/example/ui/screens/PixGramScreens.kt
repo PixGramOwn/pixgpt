@@ -885,7 +885,9 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
 
         IOSStackScreen(
             visible = screenStack.contains(AppScreen.HOME),
-            covered = activeScreen != AppScreen.HOME
+            // Keep the search capsule's source position stable while its shared-element overlay
+            // moves to the top bar; other pushed screens still get the normal parallax cover.
+            covered = activeScreen != AppScreen.HOME && activeScreen != AppScreen.SEARCH
         ) {
             Screen5Home(viewModel, searchMorph)
         }
