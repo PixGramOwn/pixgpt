@@ -51,6 +51,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.paint
 import androidx.compose.ui.draw.blur
@@ -133,51 +134,110 @@ fun getReadableDateSeparator(timestamp: Long): String {
     }
 }
 
-fun Modifier.swipeToBack(onBack: () -> Unit): Modifier {
-    return this.pointerInput(onBack) {
-        val edgeWidthPx = 28.dp.toPx()
-        val backThresholdPx = 96.dp.toPx()
-        var edge = 0 // -1 = left edge, 1 = right edge, 0 = not an edge gesture
-        var dragX = 0f
-        var dragY = 0f
+fun Modifier.swipeToBack(onBack: () -> Unit): Modifier = composed {
+    val dragOffset = remember { Animatable(0f) }
+    val currentOnBack by rememberUpdatedState(onBack)
+    val gestureScope = rememberCoroutineScope()
 
-        detectDragGestures(
-            onDragStart = { start ->
-                dragX = 0f
-                dragY = 0f
-                edge = when {
-                    start.x <= edgeWidthPx -> -1
-                    start.x >= size.width - edgeWidthPx -> 1
-                    else -> 0
-                }
-            },
-            onDragEnd = {
-                val movingBack = (edge == -1 && dragX > 0f) || (edge == 1 && dragX < 0f)
-                val isHorizontal = abs(dragX) > abs(dragY) * 1.25f
-                if (edge != 0 && movingBack && isHorizontal && abs(dragX) >= backThresholdPx) {
-                    onBack()
-                }
-                edge = 0
-                dragX = 0f
-                dragY = 0f
-            },
-            onDragCancel = {
-                edge = 0
-                dragX = 0f
-                dragY = 0f
-            },
-            onDrag = { change, dragAmount ->
-                if (edge != 0) {
-                    dragX += dragAmount.x
-                    dragY += dragAmount.y
-                    val movingBack = (edge == -1 && dragX > 0f) || (edge == 1 && dragX < 0f)
-                    if (movingBack && abs(dragX) > abs(dragY)) {
-                        change.consume()
+    this
+        // Translation is read in the graphics layer, not in composition, so a drag does not
+        // recompose the whole screen on every pointer event.
+        .graphicsLayer { translationX = dragOffset.value }
+        .pointerInput(Unit) {
+            val edgeWidthPx = 28.dp.toPx()
+            val backThresholdPx = 96.dp.toPx()
+            val springSpec = spring<Float>(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMediumHigh
+            )
+
+            var edge = 0 // -1 = left edge, 1 = right edge
+            var dragX = 0f
+            var dragY = 0f
+            var startOffset = 0f
+
+            detectDragGestures(
+                onDragStart = { start ->
+                    dragX = 0f
+                    dragY = 0f
+                    startOffset = dragOffset.value
+                    edge = when {
+                        start.x <= edgeWidthPx -> -1
+                        start.x >= size.width - edgeWidthPx -> 1
+                        else -> 0
+                    }
+                },
+                onDragEnd = {
+                    val gestureEdge = edge
+                    val gestureDistance = dragX
+                    val isHorizontal = abs(dragX) > abs(dragY) * 1.25f
+                    val movingBack =
+                        (gestureEdge == -1 && gestureDistance > 0f) ||
+                        (gestureEdge == 1 && gestureDistance < 0f)
+                    val exitThreshold = maxOf(backThresholdPx, size.width * 0.25f)
+                    val shouldPop =
+                        gestureEdge != 0 && movingBack && isHorizontal &&
+                        abs(gestureDistance) >= exitThreshold
+                    val target = when {
+                        !shouldPop -> 0f
+                        gestureEdge == -1 -> size.width.toFloat()
+                        else -> -size.width.toFloat()
+                    }
+
+                    edge = 0
+                    dragX = 0f
+                    dragY = 0f
+
+                    gestureScope.launch {
+                        // Finish the gesture from its current visual position. Animatable also
+                        // lets a new gesture interrupt this spring without jumping to its target.
+                        dragOffset.animateTo(target, animationSpec = springSpec)
+                        if (shouldPop) currentOnBack()
+                    }
+                },
+                onDragCancel = {
+                    edge = 0
+                    dragX = 0f
+                    dragY = 0f
+                    gestureScope.launch {
+                        dragOffset.animateTo(0f, animationSpec = springSpec)
+                    }
+                },
+                onDrag = { change, dragAmount ->
+                    if (edge != 0) {
+                        dragX += dragAmount.x
+                        dragY += dragAmount.y
+
+                        val horizontalIntent = abs(dragX) > abs(dragY) * 1.25f
+                        val verticalIntent = abs(dragY) > abs(dragX) * 1.25f
+                        val movingBack =
+                            (edge == -1 && dragX > 0f) ||
+                            (edge == 1 && dragX < 0f)
+
+                        when {
+                            verticalIntent -> {
+                                // Let the parent scroll view keep the gesture.
+                                edge = 0
+                            }
+                            horizontalIntent && !movingBack -> {
+                                // A swipe in the wrong direction is not a back gesture.
+                                edge = 0
+                            }
+                            horizontalIntent && movingBack -> {
+                                change.consume()
+                                val nextOffset = startOffset + dragX
+                                val boundedOffset = if (edge == -1) {
+                                    nextOffset.coerceIn(0f, size.width.toFloat())
+                                } else {
+                                    nextOffset.coerceIn(-size.width.toFloat(), 0f)
+                                }
+                                dragOffset.snapTo(boundedOffset)
+                            }
+                        }
                     }
                 }
-            }
-        )
-    }
+            )
+        }
 }
 
 // Country code lookup matching Flet implementation
@@ -1158,7 +1218,7 @@ fun rememberUriImage(uri: android.net.Uri?): androidx.compose.ui.graphics.ImageB
 
                     // Read only image headers first. readBytes() here used to retain the entire
                     // original camera file in memory for every selected thumbnail at once.
-                    val boundsRead = resolver.openInputStream(uri)?.use { stream ->
+                    resolver.openInputStream(uri)?.use { stream ->
                         BitmapFactory.decodeStream(stream, null, bounds)
                     }
                     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withPermit
