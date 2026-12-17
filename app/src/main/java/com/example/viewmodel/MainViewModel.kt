@@ -1282,15 +1282,64 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         var outputBitmap = decoded
         try {
-            val longestSide = maxOf(decoded.width, decoded.height)
+            // BitmapFactory doesn't apply the camera's EXIF orientation by itself. Read the small
+            // metadata block from a separate stream and normalize the pixels before encoding so
+            // portrait shots and clipboard photos don't arrive sideways in the conversation.
+            val orientation = try {
+                resolver.openInputStream(uri)?.use { stream ->
+                    android.media.ExifInterface(stream).getAttributeInt(
+                        android.media.ExifInterface.TAG_ORIENTATION,
+                        android.media.ExifInterface.ORIENTATION_NORMAL
+                    )
+                } ?: android.media.ExifInterface.ORIENTATION_NORMAL
+            } catch (_: Exception) {
+                android.media.ExifInterface.ORIENTATION_NORMAL
+            }
+
+            val orientationMatrix = android.graphics.Matrix()
+            when (orientation) {
+                android.media.ExifInterface.ORIENTATION_ROTATE_90 -> orientationMatrix.postRotate(90f)
+                android.media.ExifInterface.ORIENTATION_ROTATE_180 -> orientationMatrix.postRotate(180f)
+                android.media.ExifInterface.ORIENTATION_ROTATE_270 -> orientationMatrix.postRotate(270f)
+                android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> orientationMatrix.postScale(-1f, 1f)
+                android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> orientationMatrix.postScale(1f, -1f)
+                android.media.ExifInterface.ORIENTATION_TRANSPOSE -> {
+                    orientationMatrix.postScale(-1f, 1f)
+                    orientationMatrix.postRotate(90f)
+                }
+                android.media.ExifInterface.ORIENTATION_TRANSVERSE -> {
+                    orientationMatrix.postScale(-1f, 1f)
+                    orientationMatrix.postRotate(270f)
+                }
+            }
+            if (!orientationMatrix.isIdentity) {
+                val oriented = android.graphics.Bitmap.createBitmap(
+                    outputBitmap,
+                    0,
+                    0,
+                    outputBitmap.width,
+                    outputBitmap.height,
+                    orientationMatrix,
+                    true
+                )
+                if (oriented !== outputBitmap) {
+                    outputBitmap.recycle()
+                    outputBitmap = oriented
+                }
+            }
+
+            val longestSide = maxOf(outputBitmap.width, outputBitmap.height)
             if (longestSide > maxDimension) {
                 val scale = maxDimension.toFloat() / longestSide.toFloat()
-                val targetWidth = (decoded.width * scale).toInt().coerceAtLeast(1)
-                val targetHeight = (decoded.height * scale).toInt().coerceAtLeast(1)
-                outputBitmap = android.graphics.Bitmap.createScaledBitmap(
-                    decoded, targetWidth, targetHeight, true
+                val targetWidth = (outputBitmap.width * scale).toInt().coerceAtLeast(1)
+                val targetHeight = (outputBitmap.height * scale).toInt().coerceAtLeast(1)
+                val scaledBitmap = android.graphics.Bitmap.createScaledBitmap(
+                    outputBitmap, targetWidth, targetHeight, true
                 )
-                if (outputBitmap !== decoded) decoded.recycle()
+                if (scaledBitmap !== outputBitmap) {
+                    outputBitmap.recycle()
+                    outputBitmap = scaledBitmap
+                }
             }
 
             val outputStream = java.io.ByteArrayOutputStream()
