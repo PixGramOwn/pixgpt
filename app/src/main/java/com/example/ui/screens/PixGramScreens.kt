@@ -70,6 +70,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -99,6 +101,7 @@ import com.example.ui.theme.*
 import com.example.viewmodel.AppScreen
 import com.example.viewmodel.MainViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
@@ -720,10 +723,118 @@ fun AnimatedWaveProgressBar(progress: Float, modifier: Modifier = Modifier) {
     }
 }
 
+@Stable
+class SearchMorphState {
+    var sourceBounds by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    var targetBounds by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    var isActive by mutableStateOf(false)
+    var progress by mutableFloatStateOf(1f)
+    var requestId by mutableIntStateOf(0)
+
+    fun begin() {
+        targetBounds = null
+        progress = 0f
+        isActive = true
+        requestId += 1
+    }
+
+    fun reset() {
+        isActive = false
+        progress = 1f
+        targetBounds = null
+    }
+}
+
+@Composable
+private fun SearchMorphOverlay(morph: SearchMorphState) {
+    val source = morph.sourceBounds ?: return
+    val target = morph.targetBounds ?: return
+    if (!morph.isActive || source.width <= 0f || source.height <= 0f) return
+
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val sourceWidth = with(density) { source.width.toDp() }
+    val sourceHeight = with(density) { source.height.toDp() }
+
+    Box(
+        modifier = Modifier
+            .offset {
+                IntOffset(source.left.roundToInt(), source.top.roundToInt())
+            }
+            .size(sourceWidth, sourceHeight)
+            .graphicsLayer {
+                val p = morph.progress.coerceIn(0f, 1f)
+                translationX = (target.left - source.left) * p
+                translationY = (target.top - source.top) * p
+                scaleX = 1f + ((target.width / source.width) - 1f) * p
+                scaleY = 1f + ((target.height / source.height) - 1f) * p
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+            }
+            .shadow(14.dp, CircleShape)
+            .clip(CircleShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        Color(0xFF29292D).copy(alpha = 0.98f),
+                        Color(0xFF151518).copy(alpha = 0.98f)
+                    )
+                )
+            )
+            .border(
+                0.8.dp,
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.045f))
+                ),
+                CircleShape
+            ),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Search,
+                contentDescription = null,
+                tint = PixGramTEXT_DIM,
+                modifier = Modifier.size(19.dp)
+            )
+            Spacer(modifier = Modifier.width(9.dp))
+            Text(
+                text = "Qidirish",
+                color = PixGramTEXT_DIM,
+                fontSize = 15.sp,
+                maxLines = 1
+            )
+        }
+    }
+}
+
 @Composable
 fun AppNavigationContainer(viewModel: MainViewModel) {
+    val searchMorph = remember { SearchMorphState() }
     val screenStack by viewModel.screenStack.collectAsState()
     val activeScreen = screenStack.lastOrNull() ?: AppScreen.LANGUAGE
+
+    LaunchedEffect(activeScreen, searchMorph.requestId, searchMorph.targetBounds) {
+        if (activeScreen != AppScreen.SEARCH) {
+            searchMorph.reset()
+            return@LaunchedEffect
+        }
+        val source = searchMorph.sourceBounds
+        val target = searchMorph.targetBounds
+        if (searchMorph.isActive && source != null && target != null) {
+            androidx.compose.animation.core.animate(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = tween(390, easing = FastOutSlowInEasing)
+            ) { value, _ ->
+                searchMorph.progress = value
+            }
+            searchMorph.progress = 1f
+            searchMorph.isActive = false
+        }
+    }
+
     var showSplash by remember { mutableStateOf(true) }
 
     LaunchedEffect(Unit) {
@@ -767,24 +878,20 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
             visible = screenStack.contains(AppScreen.HOME),
             covered = activeScreen != AppScreen.HOME
         ) {
-            Screen5Home(viewModel)
+            Screen5Home(viewModel, searchMorph)
         }
 
         // Overlays (Top stack elements)
         IOSStackScreen(
             visible = screenStack.contains(AppScreen.SEARCH),
             covered = false,
-            enter = androidx.compose.animation.slideInVertically(
-                animationSpec = tween(340, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                initialOffsetY = { fullHeight -> fullHeight / 3 }
-            ) + fadeIn(tween(240)),
-            exit = androidx.compose.animation.slideOutVertically(
-                animationSpec = tween(220),
-                targetOffsetY = { fullHeight -> fullHeight / 5 }
-            ) + fadeOut(tween(180))
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(130))
         ) {
-            Screen6Search(viewModel)
+            Screen6Search(viewModel, searchMorph)
         }
+
+        SearchMorphOverlay(searchMorph)
 
         IOSStackScreen(
             visible = screenStack.contains(AppScreen.CHAT),
@@ -2358,7 +2465,7 @@ fun Screen4Profile(viewModel: MainViewModel) {
 // SCREEN 5 — HOME SCREEN (LEFT MENU & MAIN VIEWER)
 // ────────────────────────────────────────────────────────
 @Composable
-fun Screen5Home(viewModel: MainViewModel) {
+fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
     val selectedLang by viewModel.selectedLanguage.collectAsState()
     val myName by viewModel.myName.collectAsState()
     val partners by viewModel.chatPartners.collectAsState()
@@ -2442,11 +2549,16 @@ fun Screen5Home(viewModel: MainViewModel) {
             Box(
                 modifier = Modifier
                     .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .onGloballyPositioned { searchMorph.sourceBounds = it.boundsInRoot() }
+                    .graphicsLayer { alpha = if (searchMorph.isActive) 0f else 1f }
                     .testTag("search_icon")
             ) {
                 IOSSearchPill(
                     text = "Qidirish",
-                    onClick = { viewModel.pushScreen(AppScreen.SEARCH) }
+                    onClick = {
+                        searchMorph.begin()
+                        viewModel.pushScreen(AppScreen.SEARCH)
+                    }
                 )
             }
 
@@ -3059,7 +3171,7 @@ fun ChatRowItem(partner: ChatPartnerEntity, onClick: () -> Unit) {
 // SCREEN 6 — SEARCH USERS OVERLAY
 // ────────────────────────────────────────────────────────
 @Composable
-fun Screen6Search(viewModel: MainViewModel) {
+fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
     val query by viewModel.searchQuery.collectAsState()
     val results by viewModel.searchResults.collectAsState()
     val history by viewModel.searchHistory.collectAsState()
@@ -3067,27 +3179,42 @@ fun Screen6Search(viewModel: MainViewModel) {
 
     val searchFieldFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) {
-        // Let the search sheet finish its first layout/slide before opening the IME. Starting
-        // both animations in the same frame caused a noticeable hitch on slower devices.
-        delay(180)
+    LaunchedEffect(searchMorph.requestId) {
+        // The input is focused only after its shared-element motion has settled. Opening the IME
+        // in the same frame as the page transition was a source of stutter on slower devices.
+        if (searchMorph.isActive) {
+            androidx.compose.runtime.snapshotFlow { searchMorph.isActive }.first { !it }
+        } else {
+            delay(150)
+        }
+        delay(70)
         searchFieldFocusRequester.requestFocus()
         keyboardController?.show()
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(PixGramBG)) {
-        // Search execution Top bar
-        Surface(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PixGramBG)
+            .graphicsLayer { alpha = if (searchMorph.isActive) searchMorph.progress else 1f }
+    ) {
+        // A separate material layer drops from above while the search capsule travels to its slot.
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .iosGlassSurface(
-                    shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
-                    elevation = 8.dp
-                ),
-            color = Color.Transparent,
-            tonalElevation = 0.dp
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        translationY = -56.dp.toPx() * (1f - searchMorph.progress.coerceIn(0f, 1f))
+                    }
+                    .iosGlassSurface(
+                        shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+                        elevation = 8.dp
+                    )
+            )
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -3105,6 +3232,10 @@ fun Screen6Search(viewModel: MainViewModel) {
                     modifier = Modifier
                         .weight(1f)
                         .height(42.dp)
+                        .onGloballyPositioned {
+                            if (searchMorph.isActive) searchMorph.targetBounds = it.boundsInRoot()
+                        }
+                        .graphicsLayer { alpha = if (searchMorph.isActive) 0f else 1f }
                         .focusRequester(searchFieldFocusRequester)
                         .testTag("search_field"),
                     textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
