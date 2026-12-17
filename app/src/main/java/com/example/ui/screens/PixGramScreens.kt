@@ -71,7 +71,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -3510,10 +3509,6 @@ fun Screen7Chat(viewModel: MainViewModel) {
     val waves by viewModel.waveformBars.collectAsState()
     var isArmedToCancelRecording by remember { mutableStateOf(false) }
     val micDragOffsetX = remember { Animatable(0f) }
-    val density = LocalDensity.current
-    val micCancelThresholdPx = with(density) { 100.dp.toPx() }
-    val micMaxDragPx = with(density) { 140.dp.toPx() }
-    val micLockThresholdPx = with(density) { 150.dp.toPx() }
 
     val context = LocalContext.current
     val recordAudioPermissionLauncher = rememberLauncherForActivityResult(
@@ -5344,7 +5339,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 .clip(CircleShape)
                                 .background(if (isRecording) Color(0xFFCC2222) else PixGramBTN)
                                 .offset { IntOffset(micDragOffsetX.value.roundToInt(), 0) }
-                                .pointerInput(micCancelThresholdPx, micMaxDragPx, micLockThresholdPx) {
+                                .pointerInput(Unit) {
+                                    // PointerInputScope is already a Density receiver, so keep
+                                    // gesture thresholds local and avoid a composition-local lookup.
+                                    val micCancelThresholdPx = 100.dp.toPx()
+                                    val micMaxDragPx = 140.dp.toPx()
+                                    val micLockThresholdPx = 150.dp.toPx()
                                     awaitEachGesture {
                                         val down = awaitFirstDown(requireUnconsumed = false)
 
