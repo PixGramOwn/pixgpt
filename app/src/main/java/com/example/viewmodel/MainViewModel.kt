@@ -199,6 +199,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // AUDIO HARDWARE HANDLERS
     private var mediaRecorder: MediaRecorder? = null
     private var mediaPlayer: MediaPlayer? = null
+    private var playbackTempFile: File? = null
+    private var voicePlaybackGeneration = 0L
     private var recordingFile: File? = null
     private var recordingTimerJob: Job? = null
     // Every raw amplitude sample captured during the current recording, in order — this is the
@@ -2190,56 +2192,163 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun playRecordedVoice(msgId: String, base64Wav: String) {
-        if (_isPlayingId.value == msgId) {
+    /**
+     * Releases the currently active voice player and its cache file.
+     *
+     * MediaPlayer callbacks are delivered on the Looper of the thread where the player was
+     * created (the main thread in this class), so this helper is called only from the main thread.
+     */
+    private fun releaseVoicePlayback() {
+        playbackProgressJob?.cancel()
+        playbackProgressJob = null
+
+        val player = mediaPlayer
+        mediaPlayer = null
+        try {
+            player?.release()
+        } catch (e: Exception) {
+            Log.w("MainViewModel", "Voice player release failed", e)
+        }
+
+        playbackTempFile?.delete()
+        playbackTempFile = null
+        _isPlayingId.value = null
+        _playbackProgress.value = 0f
+    }
+
+    /**
+     * Completes playback only when the callback belongs to the latest request. Old async
+     * preparations may finish after the user has already selected another message.
+     */
+    private fun finishVoicePlayback(
+        player: MediaPlayer,
+        tempFile: File,
+        requestGeneration: Long
+    ) {
+        if (requestGeneration != voicePlaybackGeneration || mediaPlayer !== player) {
             try {
-                mediaPlayer?.stop()
-                mediaPlayer?.release()
-            } catch(e: Exception) {}
-            mediaPlayer = null
-            _isPlayingId.value = null
-            playbackProgressJob?.cancel()
-            _playbackProgress.value = 0f
+                player.release()
+            } catch (_: Exception) {
+            }
+            tempFile.delete()
             return
         }
+
+        mediaPlayer = null
+        if (playbackTempFile === tempFile) {
+            playbackTempFile = null
+        }
+        try {
+            player.release()
+        } catch (e: Exception) {
+            Log.w("MainViewModel", "Voice player release failed", e)
+        }
+        tempFile.delete()
+
         playbackProgressJob?.cancel()
+        playbackProgressJob = null
+        _isPlayingId.value = null
         _playbackProgress.value = 0f
+    }
+
+    fun playRecordedVoice(msgId: String, base64Wav: String) {
+        // Treat taps during preparation exactly like taps during playback: the same message
+        // cancels the pending request; a different message replaces it.
+        val togglingOff = _isPlayingId.value == msgId
+        voicePlaybackGeneration += 1L
+        val requestGeneration = voicePlaybackGeneration
+        releaseVoicePlayback()
+        if (togglingOff) return
+
+        _isPlayingId.value = msgId
+
         viewModelScope.launch(Dispatchers.IO) {
+            var tempPlayingFile: File? = null
             try {
                 val bytes = Base64.decode(base64Wav, Base64.DEFAULT)
                 val context: Context = getApplication()
-                val tempPlayingFile = File.createTempFile("playing_voice_${msgId}", ".mp4", context.cacheDir)
+                tempPlayingFile = File.createTempFile(
+                    "playing_voice_${msgId}_",
+                    ".mp4",
+                    context.cacheDir
+                )
                 tempPlayingFile.writeBytes(bytes)
 
+                val preparedFile = tempPlayingFile
                 withContext(Dispatchers.Main) {
-                    mediaPlayer?.release()
-                    mediaPlayer = MediaPlayer().apply {
-                        setDataSource(tempPlayingFile.absolutePath)
-                        prepare()
-                        start()
-                        _isPlayingId.value = msgId
-                        val totalDuration = duration.coerceAtLeast(1)
-                        playbackProgressJob = viewModelScope.launch {
-                            while (_isPlayingId.value == msgId) {
-                                val pos = try { currentPosition } catch (e: Exception) { 0 }
-                                _playbackProgress.value = (pos.toFloat() / totalDuration.toFloat()).coerceIn(0f, 1f)
-                                delay(50)
-                            }
+                    // The user may have tapped another voice message while Base64 decoding or
+                    // disk I/O was in progress. Never allow an old request to replace the new one.
+                    if (requestGeneration != voicePlaybackGeneration) {
+                        preparedFile.delete()
+                        return@withContext
+                    }
+
+                    val player = MediaPlayer()
+                    mediaPlayer = player
+                    playbackTempFile = preparedFile
+
+                    player.setOnPreparedListener { preparedPlayer ->
+                        if (requestGeneration != voicePlaybackGeneration ||
+                            mediaPlayer !== preparedPlayer
+                        ) {
+                            finishVoicePlayback(preparedPlayer, preparedFile, requestGeneration)
+                            return@setOnPreparedListener
                         }
-                        setOnCompletionListener {
-                            it.release()
-                            tempPlayingFile.delete()
-                            _isPlayingId.value = null
+
+                        try {
+                            preparedPlayer.start()
+                            val totalDurationMs = preparedPlayer.duration.coerceAtLeast(1)
                             playbackProgressJob?.cancel()
-                            _playbackProgress.value = 0f
+                            playbackProgressJob = viewModelScope.launch {
+                                // Ten updates per second are smooth enough for the progress UI
+                                // without needlessly invalidating the chat composition 20 times/s.
+                                while (
+                                    requestGeneration == voicePlaybackGeneration &&
+                                    _isPlayingId.value == msgId &&
+                                    mediaPlayer === preparedPlayer
+                                ) {
+                                    val positionMs = try {
+                                        preparedPlayer.currentPosition
+                                    } catch (_: Exception) {
+                                        0
+                                    }
+                                    _playbackProgress.value =
+                                        (positionMs.toFloat() / totalDurationMs.toFloat())
+                                            .coerceIn(0f, 1f)
+                                    delay(100)
+                                }
+                            }
+                        } catch (e: Exception) {
+                            Log.e("MainViewModel", "Could not start voice playback", e)
+                            finishVoicePlayback(preparedPlayer, preparedFile, requestGeneration)
                         }
                     }
+
+                    player.setOnCompletionListener { completedPlayer ->
+                        finishVoicePlayback(completedPlayer, preparedFile, requestGeneration)
+                    }
+
+                    player.setOnErrorListener { failedPlayer, what, extra ->
+                        Log.e(
+                            "MainViewModel",
+                            "Voice playback failed (what=$what, extra=$extra)"
+                        )
+                        finishVoicePlayback(failedPlayer, preparedFile, requestGeneration)
+                        true
+                    }
+
+                    // prepare() blocks the main thread until the media is ready. prepareAsync()
+                    // keeps chat scrolling and navigation responsive while the file is prepared.
+                    player.setDataSource(preparedFile.absolutePath)
+                    player.prepareAsync()
                 }
             } catch (e: Exception) {
+                Log.e("MainViewModel", "Could not prepare voice playback", e)
+                tempPlayingFile?.delete()
                 withContext(Dispatchers.Main) {
-                    _isPlayingId.value = null
-                    playbackProgressJob?.cancel()
-                    _playbackProgress.value = 0f
+                    if (requestGeneration == voicePlaybackGeneration) {
+                        releaseVoicePlayback()
+                    }
                 }
             }
         }
@@ -3876,7 +3985,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         releaseAudioRecorder(stopRecording = false)
         recordingFile?.delete()
         recordingFile = null
-        mediaPlayer?.release()
+        voicePlaybackGeneration += 1L
+        releaseVoicePlayback()
     }
 
     init {
