@@ -1217,33 +1217,54 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val compressingImageUris = MutableStateFlow<Set<android.net.Uri>>(emptySet())
 
     private suspend fun compressImageToBase64(uri: android.net.Uri): String? {
-        val contentResolver = getApplication<android.app.Application>().contentResolver
-        val inputStream = contentResolver.openInputStream(uri)
-        val bytes = inputStream?.readBytes() ?: return null
-        inputStream.close()
+        val resolver = getApplication<android.app.Application>().contentResolver
+        val maxDimension = 1600
 
-        val rawBitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-
-        // Downscale large camera photos before compressing. A modern phone photo can be
-        // 4000x3000px+; sending that as base64 JSON (even at low JPEG quality) can be several
-        // megabytes, which routinely timed out or failed over the app's network connection —
-        // this was the main reason images were "not going through". Capping the longest side
-        // at 1280px keeps chat photos sharp while shrinking payloads dramatically.
-        val maxDimension = 1280
-        val bitmap = if (rawBitmap.width > maxDimension || rawBitmap.height > maxDimension) {
-            val scale = maxDimension.toFloat() / maxOf(rawBitmap.width, rawBitmap.height)
-            val newWidth = (rawBitmap.width * scale).toInt().coerceAtLeast(1)
-            val newHeight = (rawBitmap.height * scale).toInt().coerceAtLeast(1)
-            val scaled = android.graphics.Bitmap.createScaledBitmap(rawBitmap, newWidth, newHeight, true)
-            if (scaled !== rawBitmap) rawBitmap.recycle()
-            scaled
-        } else {
-            rawBitmap
+        // Read dimensions first. High-resolution camera files are sampled during decode rather
+        // than allocating a full 12MP/48MP bitmap and scaling it down afterwards.
+        val bounds = android.graphics.BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
         }
-        val outputStream = java.io.ByteArrayOutputStream()
-        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 65, outputStream)
-        val compressedBytes = outputStream.toByteArray()
-        return android.util.Base64.encodeToString(compressedBytes, android.util.Base64.NO_WRAP)
+        val boundsRead = resolver.openInputStream(uri)?.use { stream ->
+            android.graphics.BitmapFactory.decodeStream(stream, null, bounds)
+        } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+        var sampleSize = 1
+        while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > maxDimension * 2) {
+            sampleSize *= 2
+        }
+
+        val decodeOptions = android.graphics.BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+        }
+        val decoded = resolver.openInputStream(uri)?.use { stream ->
+            android.graphics.BitmapFactory.decodeStream(stream, null, decodeOptions)
+        } ?: return null
+
+        var outputBitmap = decoded
+        try {
+            val longestSide = maxOf(decoded.width, decoded.height)
+            if (longestSide > maxDimension) {
+                val scale = maxDimension.toFloat() / longestSide.toFloat()
+                val targetWidth = (decoded.width * scale).toInt().coerceAtLeast(1)
+                val targetHeight = (decoded.height * scale).toInt().coerceAtLeast(1)
+                outputBitmap = android.graphics.Bitmap.createScaledBitmap(
+                    decoded, targetWidth, targetHeight, true
+                )
+                if (outputBitmap !== decoded) decoded.recycle()
+            }
+
+            val outputStream = java.io.ByteArrayOutputStream()
+            outputBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, outputStream)
+            return android.util.Base64.encodeToString(
+                outputStream.toByteArray(),
+                android.util.Base64.NO_WRAP
+            )
+        } finally {
+            if (!outputBitmap.isRecycled) outputBitmap.recycle()
+        }
     }
 
     fun sendImageMessage(
@@ -1891,23 +1912,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // MIC / VOICE RECORDING METHODS
-    fun startAudioRecording() {
-        val myPhone = sessionManager.getPhone() ?: return
-        val context: Context = getApplication()
-        _isRecording.value = true
+    private var recordingStartedAtMs = 0L
+
+    private fun releaseAudioRecorder(stopRecording: Boolean) {
+        val recorder = mediaRecorder
+        mediaRecorder = null
+        if (recorder != null) {
+            if (stopRecording) {
+                try {
+                    recorder.stop()
+                } catch (e: Exception) {
+                    Log.w("MainViewModel", "Recorder stop failed; releasing anyway", e)
+                }
+            }
+            try {
+                recorder.reset()
+            } catch (_: Exception) {
+                // An invalid recorder state is possible after prepare/start failures.
+            }
+            try {
+                recorder.release()
+            } catch (e: Exception) {
+                Log.w("MainViewModel", "Recorder release failed", e)
+            }
+        }
+    }
+
+    private fun resetRecordingUi() {
+        _isRecording.value = false
         _recordingLocked.value = false
         _recordingDurationSec.value = 0
+        _waveformBars.value = List(30) { 4 }
+        recordingTimerJob?.cancel()
+        recordingTimerJob = null
+        recordingStartedAtMs = 0L
+    }
+
+    fun startAudioRecording() {
+        if (_isRecording.value || mediaRecorder != null) return
+        if (sessionManager.getPhone().isNullOrEmpty()) return
+
+        val context: Context = getApplication()
+        resetRecordingUi()
+        recordingAmplitudeHistory.clear()
 
         val file = File(context.cacheDir, "rec_${System.currentTimeMillis()}.mp4")
         recordingFile = file
-
         try {
-            mediaRecorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 MediaRecorder(context)
             } else {
                 @Suppress("DEPRECATION")
                 MediaRecorder()
-            }.apply {
+            }
+            mediaRecorder = recorder
+            recorder.apply {
                 setAudioSource(MediaRecorder.AudioSource.MIC)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
@@ -1916,79 +1975,77 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 start()
             }
 
-            // Real waveform: sample the mic's actual amplitude every 100ms, keep every sample for
-            // the final saved waveform, and show a genuine scrolling window of the most recent
-            // samples live (instead of one instantaneous value duplicated with random noise across
-            // all bars, which never looked like a real waveform).
-            recordingAmplitudeHistory.clear()
+            recordingStartedAtMs = android.os.SystemClock.elapsedRealtime()
+            _isRecording.value = true
             recordingTimerJob = viewModelScope.launch {
                 while (_isRecording.value) {
                     delay(100)
-                    _recordingDurationSec.value = _recordingDurationSec.value + 1
-                    val amp = (mediaRecorder?.maxAmplitude ?: 0)
-                    val scale = (amp.coerceIn(0, 32767).toFloat() / 32767f)
-                    val level = (4 + (scale * 32)).toInt().coerceIn(4, 36)
+                    if (!_isRecording.value) break
+                    val elapsedMs = android.os.SystemClock.elapsedRealtime() - recordingStartedAtMs
+                    _recordingDurationSec.value = (elapsedMs / 100L).toInt()
+
+                    val amp = try {
+                        mediaRecorder?.maxAmplitude ?: 0
+                    } catch (_: Exception) {
+                        0
+                    }
+                    val scale = amp.coerceIn(0, 32767).toFloat() / 32767f
+                    val level = (4 + scale * 32).toInt().coerceIn(4, 36)
                     recordingAmplitudeHistory.add(level)
                     _waveformBars.value = recordingAmplitudeHistory.takeLast(30).let { recent ->
-                        // Pad the front with quiet bars until we have a full 30, so the live view
-                        // doesn't visually jump/rescale as the recording starts.
                         List(30 - recent.size) { 4 } + recent
                     }
                 }
             }
         } catch (e: Exception) {
             Log.e("MainViewModel", "Failed to start MediaRecorder", e)
-            _isRecording.value = false
+            releaseAudioRecorder(stopRecording = false)
+            resetRecordingUi()
+            recordingFile?.delete()
+            recordingFile = null
+            recordingAmplitudeHistory.clear()
         }
     }
 
     fun lockAudioRecording() {
-        _recordingLocked.value = true
+        if (_isRecording.value) _recordingLocked.value = true
     }
 
     fun cancelAudioRecording() {
-        _isRecording.value = false
-        _recordingLocked.value = false
-        _recordingDurationSec.value = 0
-        recordingTimerJob?.cancel()
-        try {
-            mediaRecorder?.stop()
-            mediaRecorder?.release()
-        } catch (e: Exception) {
-            // ignore
-        }
-        mediaRecorder = null
+        resetRecordingUi()
+        releaseAudioRecorder(stopRecording = true)
         recordingFile?.delete()
         recordingFile = null
+        recordingAmplitudeHistory.clear()
     }
 
     fun stopAndSubmitAudio() {
-        val duration = _recordingDurationSec.value.toDouble() / 10.0 // delay is 100ms, so counter increases by 1 each 100ms
-        _isRecording.value = false
-        _recordingLocked.value = false
-        _recordingDurationSec.value = 0
-        recordingTimerJob?.cancel()
-
-        try {
-            mediaRecorder?.stop()
-            mediaRecorder?.release()
-        } catch (e: Exception) {
-            // ignore
+        val startedAt = recordingStartedAtMs
+        val duration = if (startedAt > 0L) {
+            (android.os.SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0L) / 1000.0
+        } else {
+            _recordingDurationSec.value.toDouble() / 10.0
         }
-        mediaRecorder = null
 
+        val history = recordingAmplitudeHistory.toList()
         val file = recordingFile
+        recordingFile = null
+        resetRecordingUi()
+        releaseAudioRecorder(stopRecording = true)
+        recordingAmplitudeHistory.clear()
+
         val partner = _activeChatPartner.value
         val myPhone = sessionManager.getPhone()
 
-        if (file == null || !file.exists() || partner == null || myPhone == null) {
+        if (file == null || !file.exists() || partner == null || myPhone.isNullOrEmpty()) {
+            file?.delete()
             return
         }
 
         if (isSpamBlockedForPartner(partner.phone)) {
             android.widget.Toast.makeText(
                 getApplication(),
-                "Sizda cheklov (spam) mavjud. Sizga birinchi bo'lib xabar yubormagan begona foydalanuvchiga xabar yo'llay olmaysiz.",
+                "Sizda cheklov (spam) mavjud. Sizga birinchi bo'lib xabar yubmagan begona foydalanuvchiga xabar yo'llay olmaysiz.",
                 android.widget.Toast.LENGTH_LONG
             ).show()
             file.delete()
@@ -1996,16 +2053,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         if (duration < 1.0) {
-            // File is too short, trash it
             file.delete()
             return
         }
 
         viewModelScope.launch {
-            val fileBytes = withContext(Dispatchers.IO) { file.readBytes() }
-            val base64Wav = Base64.encodeToString(fileBytes, Base64.DEFAULT)
-            file.delete()
+            val base64Wav = try {
+                withContext(Dispatchers.IO) {
+                    Base64.encodeToString(file.readBytes(), Base64.NO_WRAP)
+                }
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Could not read recorded audio", e)
+                return@launch
+            } finally {
+                file.delete()
+            }
 
+            val uniqueId = UUID.randomUUID().toString()
+            val ts = System.currentTimeMillis()
+
+            sendingMessageIds.add(uniqueId)
+
+            // Downsample the full captured history to a fixed 40 points so every voice bubble's
+            // waveform is a consistent width regardless of how long the recording was.
+            val targetBars = 40
+            val waveformString = if (history.isEmpty()) {
+                null
+            } else {
+                (0 until targetBars).joinToString(",") { i ->
+                    val start = (i * history.size) / targetBars
+                    val end = (((i + 1) * history.size) / targetBars).coerceAtLeast(start + 1).coerceAtMost(history.size)
+                    val slice = history.subList(start, end)
+                    (slice.sum() / slice.size).toString()
+                }
+            }
             val uniqueId = UUID.randomUUID().toString()
             val ts = System.currentTimeMillis()
 
@@ -3782,8 +3863,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         pollingJob?.cancel()
         messageCollectionJob?.cancel()
-        recordingTimerJob?.cancel()
-        mediaRecorder?.release()
+        resetRecordingUi()
+        releaseAudioRecorder(stopRecording = false)
+        recordingFile?.delete()
+        recordingFile = null
         mediaPlayer?.release()
     }
 

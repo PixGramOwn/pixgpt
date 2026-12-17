@@ -2939,9 +2939,15 @@ fun Screen6Search(viewModel: MainViewModel) {
     Column(modifier = Modifier.fillMaxSize().background(PixGramBG)) {
         // Search execution Top bar
         Surface(
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            color = PixGramSIDEBAR_BG,
-            border = BorderStroke(1.dp, PixGramBORDER_SIDEBAR)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .iosGlassSurface(
+                    shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+                    elevation = 8.dp
+                ),
+            color = Color.Transparent,
+            tonalElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -4709,8 +4715,8 @@ fun Screen7Chat(viewModel: MainViewModel) {
         if (partner?.name == "Delete Account" || partner?.username.isNullOrEmpty()) {
             Surface(
                 modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                color = Color(0xFF0C0C10).copy(alpha = 0.78f),
-                border = BorderStroke(0.5.dp, IOSSeparator)
+                color = Color(0xFF070707).copy(alpha = 0.96f),
+                tonalElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -4736,8 +4742,8 @@ fun Screen7Chat(viewModel: MainViewModel) {
         } else {
             Surface(
                 modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                color = Color(0xFF0C0C10).copy(alpha = 0.78f),
-                border = BorderStroke(0.5.dp, IOSSeparator)
+                color = Color(0xFF070707).copy(alpha = 0.96f),
+                tonalElevation = 0.dp
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
@@ -4823,8 +4829,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(48.dp)
-                                    .background(PixGramCARD, RoundedCornerShape(22.dp))
-                                    .border(1.dp, PixGramBE, RoundedCornerShape(22.dp))
+                                    .background(Color.White.copy(alpha = 0.045f), RoundedCornerShape(22.dp))
                                     .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -4908,8 +4913,6 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .background(PixGramCARD, RoundedCornerShape(20.dp))
-                                .border(0.5.dp, IOSSeparator, RoundedCornerShape(20.dp))
                                 .padding(vertical = 4.dp, horizontal = 4.dp)
                         ) {
                             if (attachedImageUris.isNotEmpty()) {
@@ -6179,9 +6182,15 @@ fun ScreenSecurityPrivacy(viewModel: MainViewModel) {
     ) {
         // Header
         Surface(
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            color = PixGramSIDEBAR_BG,
-            border = BorderStroke(1.dp, PixGramBORDER_SIDEBAR)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .iosGlassSurface(
+                    shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+                    elevation = 8.dp
+                ),
+            color = Color.Transparent,
+            tonalElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -6219,8 +6228,12 @@ fun ScreenSecurityPrivacy(viewModel: MainViewModel) {
 
             // Passcode block
             Card(
-                colors = CardDefaults.cardColors(containerColor = PixGramCARD),
-                modifier = Modifier.fillMaxWidth()
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                modifier = Modifier.fillMaxWidth().iosGlassSurface(
+                    shape = RoundedCornerShape(18.dp),
+                    elevation = 8.dp
+                ),
+                shape = RoundedCornerShape(18.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -6304,8 +6317,12 @@ fun ScreenSecurityPrivacy(viewModel: MainViewModel) {
 
             // 2FA password block
             Card(
-                colors = CardDefaults.cardColors(containerColor = PixGramCARD),
-                modifier = Modifier.fillMaxWidth()
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                modifier = Modifier.fillMaxWidth().iosGlassSurface(
+                    shape = RoundedCornerShape(18.dp),
+                    elevation = 8.dp
+                ),
+                shape = RoundedCornerShape(18.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
@@ -6416,9 +6433,15 @@ fun ScreenLinkedDevices(viewModel: MainViewModel) {
     ) {
         // Header
         Surface(
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            color = PixGramSIDEBAR_BG,
-            border = BorderStroke(1.dp, PixGramBORDER_SIDEBAR)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .iosGlassSurface(
+                    shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+                    elevation = 8.dp
+                ),
+            color = Color.Transparent,
+            tonalElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -6739,9 +6762,12 @@ fun ScreenTwoFactorPrompt(viewModel: MainViewModel) {
 
             // Text input box
             Card(
-                colors = CardDefaults.cardColors(containerColor = PixGramCARD),
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                modifier = Modifier.fillMaxWidth().iosGlassSurface(
+                    shape = RoundedCornerShape(18.dp),
+                    elevation = 8.dp
+                ),
+                shape = RoundedCornerShape(18.dp)
             ) {
                 var isPassVisible by remember { mutableStateOf(false) }
 
@@ -6832,9 +6858,15 @@ fun ScreenComplaint(viewModel: MainViewModel) {
     ) {
         // Topbar
         Surface(
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            color = PixGramSIDEBAR_BG,
-            border = BorderStroke(1.dp, PixGramBORDER_SIDEBAR)
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .iosGlassSurface(
+                    shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+                    elevation = 8.dp
+                ),
+            color = Color.Transparent,
+            tonalElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -6868,9 +6900,12 @@ fun ScreenComplaint(viewModel: MainViewModel) {
             )
 
             Card(
-                colors = CardDefaults.cardColors(containerColor = PixGramCARD),
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                modifier = Modifier.fillMaxWidth().iosGlassSurface(
+                    shape = RoundedCornerShape(18.dp),
+                    elevation = 8.dp
+                ),
+                shape = RoundedCornerShape(18.dp)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     BasicTextField(
@@ -6944,10 +6979,16 @@ fun ScreenAdminPanel(viewModel: MainViewModel) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Topbar (same style as the rest of the app)
             Surface(
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                color = PixGramSIDEBAR_BG,
-                border = BorderStroke(1.dp, PixGramBORDER_SIDEBAR)
-            ) {
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .iosGlassSurface(
+                    shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+                    elevation = 8.dp
+                ),
+            color = Color.Transparent,
+            tonalElevation = 0.dp
+        ) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -7234,10 +7275,16 @@ fun ScreenAdminUserList(viewModel: MainViewModel) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Topbar (same style as the rest of the app)
             Surface(
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                color = PixGramSIDEBAR_BG,
-                border = BorderStroke(1.dp, PixGramBORDER_SIDEBAR)
-            ) {
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .iosGlassSurface(
+                    shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+                    elevation = 8.dp
+                ),
+            color = Color.Transparent,
+            tonalElevation = 0.dp
+        ) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -7498,10 +7545,16 @@ fun ScreenAdminComplaintsDetail(viewModel: MainViewModel) {
         Column(modifier = Modifier.fillMaxSize()) {
             // Topbar (same style as the rest of the app)
             Surface(
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                color = PixGramSIDEBAR_BG,
-                border = BorderStroke(1.dp, PixGramBORDER_SIDEBAR)
-            ) {
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .iosGlassSurface(
+                    shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
+                    elevation = 8.dp
+                ),
+            color = Color.Transparent,
+            tonalElevation = 0.dp
+        ) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
