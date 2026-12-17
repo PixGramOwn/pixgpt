@@ -730,6 +730,7 @@ class SearchMorphState {
     var isActive by mutableStateOf(false)
     var progress by mutableFloatStateOf(1f)
     var requestId by mutableIntStateOf(0)
+    var completedRequestId by mutableIntStateOf(0)
 
     fun begin() {
         targetBounds = null
@@ -832,6 +833,7 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
             }
             searchMorph.progress = 1f
             searchMorph.isActive = false
+            searchMorph.completedRequestId = searchMorph.requestId
         }
     }
 
@@ -2559,7 +2561,9 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 modifier = Modifier
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .onGloballyPositioned { searchMorph.sourceBounds = it.boundsInRoot() }
-                    .graphicsLayer { alpha = if (searchMorph.isActive) 0f else 1f }
+                    .graphicsLayer {
+                        alpha = if (searchMorph.isActive && searchMorph.targetBounds != null) 0f else 1f
+                    }
                     .testTag("search_icon")
             ) {
                 IOSSearchPill(
@@ -3192,10 +3196,12 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
     val searchFieldFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(searchMorph.requestId) {
-        // The input is focused only after its shared-element motion has settled. Opening the IME
-        // in the same frame as the page transition was a source of stutter on slower devices.
-        if (searchMorph.isActive) {
-            androidx.compose.runtime.snapshotFlow { searchMorph.isActive }.first { !it }
+        // The input is focused only after its shared-element motion has settled. If the screen is
+        // dismissed during the morph, this wait is cancelled with the outgoing screen instead of
+        // opening the keyboard behind it.
+        if (searchMorph.requestId > 0) {
+            androidx.compose.runtime.snapshotFlow { searchMorph.completedRequestId }
+                .first { it == searchMorph.requestId }
         } else {
             delay(150)
         }
