@@ -823,13 +823,20 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
         }
         val source = searchMorph.sourceBounds
         val target = searchMorph.targetBounds
-        if (searchMorph.isActive && source != null && target != null) {
-            androidx.compose.animation.core.animate(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = tween(390, easing = FastOutSlowInEasing)
-            ) { value, _ ->
-                searchMorph.progress = value
+        if (searchMorph.isActive && target != null) {
+            val hasValidSource = source != null && source.width > 0f && source.height > 0f
+            if (hasValidSource) {
+                androidx.compose.animation.core.animate(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = tween(390, easing = FastOutSlowInEasing)
+                ) { value, _ ->
+                    searchMorph.progress = value
+                }
+            } else {
+                // The Home pill may not have reported its bounds yet after a cold layout or
+                // rotation. Never leave search invisible or keep its keyboard wait suspended.
+                searchMorph.progress = 1f
             }
             searchMorph.progress = 1f
             searchMorph.isActive = false
