@@ -3458,40 +3458,68 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val (name, size) = queryNameAndSize(context, uri)
         if (size > MAX_VIDEO_SIZE_BYTES) {
             withContext(Dispatchers.Main) {
-                android.widget.Toast.makeText(context, "\"$name\" 50MB dan katta — yuborib bo'lmaydi", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(context, "$name 50MB dan katta — yuborib bo'lmaydi", android.widget.Toast.LENGTH_LONG).show()
             }
             return
         }
+
+        var retriever: android.media.MediaMetadataRetriever? = null
+        var frame: android.graphics.Bitmap? = null
+        var scaled: android.graphics.Bitmap? = null
         try {
-            val retriever = android.media.MediaMetadataRetriever()
+            retriever = android.media.MediaMetadataRetriever()
             retriever.setDataSource(context, uri)
-            val durationMs = retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+
+            val durationMs = retriever.extractMetadata(
+                android.media.MediaMetadataRetriever.METADATA_KEY_DURATION
+            )?.toLongOrNull() ?: 0L
             val durationSec = (durationMs / 1000).toInt()
             if (durationSec > MAX_VIDEO_DURATION_SEC) {
-                retriever.release()
                 withContext(Dispatchers.Main) {
-                    android.widget.Toast.makeText(context, "\"$name\" 1.5 daqiqadan uzun — yuborib bo'lmaydi", android.widget.Toast.LENGTH_LONG).show()
+                    android.widget.Toast.makeText(context, "$name 1.5 daqiqadan uzun — yuborib bo'lmaydi", android.widget.Toast.LENGTH_LONG).show()
                 }
                 return
             }
-            val frame = retriever.getFrameAtTime(0)
-            retriever.release()
+
+            frame = retriever.getFrameAtTime(0)
             var thumbBase64: String? = null
             if (frame != null) {
                 val targetW = 320
-                val scale = targetW.toFloat() / frame.width
-                val scaled = android.graphics.Bitmap.createScaledBitmap(frame, targetW, (frame.height * scale).toInt().coerceAtLeast(1), true)
-                val out = java.io.ByteArrayOutputStream()
-                scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 60, out)
-                thumbBase64 = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP)
+                val scale = targetW.toFloat() / frame!!.width.toFloat()
+                scaled = android.graphics.Bitmap.createScaledBitmap(
+                    frame!!,
+                    targetW,
+                    (frame!!.height * scale).toInt().coerceAtLeast(1),
+                    true
+                )
+                val output = java.io.ByteArrayOutputStream()
+                scaled!!.compress(android.graphics.Bitmap.CompressFormat.JPEG, 70, output)
+                thumbBase64 = android.util.Base64.encodeToString(
+                    output.toByteArray(),
+                    android.util.Base64.NO_WRAP
+                )
             }
-            val attachment = PendingFileAttachment(uri, name, size, isVideo = true, durationSec = durationSec, thumbnailBase64 = thumbBase64)
+
+            val attachment = PendingFileAttachment(
+                uri,
+                name,
+                size,
+                isVideo = true,
+                durationSec = durationSec,
+                thumbnailBase64 = thumbBase64
+            )
             withContext(Dispatchers.Main) {
                 pendingFileAttachments.value = pendingFileAttachments.value + attachment
             }
         } catch (e: Exception) {
             withContext(Dispatchers.Main) {
-                android.widget.Toast.makeText(context, "\"$name\" videoni o'qib bo'lmadi", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(context, "$name videoni o'qib bo'lmadi", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        } finally {
+            try { retriever?.release() } catch (_: Exception) {}
+            try { scaled?.recycle() } catch (_: Exception) {}
+            if (frame !== scaled) {
+                try { frame?.recycle() } catch (_: Exception) {}
             }
         }
     }
