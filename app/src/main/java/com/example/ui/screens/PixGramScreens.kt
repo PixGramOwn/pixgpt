@@ -3424,39 +3424,64 @@ fun SearchRowItem(profile: ProfileObj, onClick: () -> Unit) {
 }
 
 // Helper function to save a Base64 image directly to the gallery
-fun saveBase64ImageToGallery(context: android.content.Context, base64: String) {
-    try {
-        val decodedBytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
-        val bitmap = android.graphics.BitmapFactory.decodeByteArray(decodedBytes, 0, decodedBytes.size) ?: return
-        
-        val filename = "PixGram_Img_${System.currentTimeMillis()}.jpg"
-        var fos: java.io.OutputStream? = null
-        val contentResolver = context.contentResolver
-        
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            val contentValues = android.content.ContentValues().apply {
-                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, filename)
-                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/PixGram")
+suspend fun saveBase64ImageToGallery(context: android.content.Context, base64: String) {
+    val failure = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        var bitmap: android.graphics.Bitmap? = null
+        try {
+            val decodedBytes = android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
+            bitmap = android.graphics.BitmapFactory.decodeByteArray(
+                decodedBytes, 0, decodedBytes.size
+            ) ?: return@withContext "Rasmni dekodlab bo'lmadi"
+
+            val filename = "PixGram_Img_${System.currentTimeMillis()}.jpg"
+            var output: java.io.OutputStream? = null
+            val resolver = context.contentResolver
+
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                val values = android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, filename)
+                    put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                    put(
+                        android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                        android.os.Environment.DIRECTORY_PICTURES + "/PixGram"
+                    )
+                }
+                val uri = resolver.insert(
+                    android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    values
+                )
+                if (uri != null) output = resolver.openOutputStream(uri)
+            } else {
+                val imagesDir = android.os.Environment.getExternalStoragePublicDirectory(
+                    android.os.Environment.DIRECTORY_PICTURES
+                )
+                val pixgramDir = java.io.File(imagesDir, "PixGram")
+                if (!pixgramDir.exists() && !pixgramDir.mkdirs()) {
+                    return@withContext "Galereya papkasini yaratib bo'lmadi"
+                }
+                output = java.io.FileOutputStream(java.io.File(pixgramDir, filename))
             }
-            val imageUri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
-            if (imageUri != null) {
-                fos = contentResolver.openOutputStream(imageUri)
+
+            if (output == null) return@withContext "Galereyaga yozish oqimi ochilmadi"
+            output.use {
+                val saved = bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 96, it)
+                if (!saved) return@withContext "Rasm faylga yozilmadi"
             }
+            null
+        } catch (e: Exception) {
+            e.message ?: "Noma'lum xatolik"
+        } finally {
+            bitmap?.takeIf { !it.isRecycled }?.recycle()
+        }
+    }
+
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+        val message = if (failure == null) {
+            "Rasm galereyaga saqlandi!"
         } else {
-            val imagesDir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_PICTURES)
-            val pixgramDir = java.io.File(imagesDir, "PixGram")
-            if (!pixgramDir.exists()) pixgramDir.mkdirs()
-            val file = java.io.File(pixgramDir, filename)
-            fos = java.io.FileOutputStream(file)
+            "Xatolik yuz berdi: $failure"
         }
-        
-        fos?.use {
-            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 100, it)
-            android.widget.Toast.makeText(context, "Rasm galereyaga saqlandi!", android.widget.Toast.LENGTH_SHORT).show()
-        }
-    } catch (e: Exception) {
-        android.widget.Toast.makeText(context, "Xatolik yuz berdi: ${e.message}", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -4847,14 +4872,9 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                         val fileName = payload?.optString("file_name") ?: "video.mp4"
                                         val durationSec = payload?.optInt("duration_sec") ?: 0
                                         val thumbB64 = payload?.optString("thumbnail_b64")
-                                        val thumb = remember(thumbB64) {
-                                            thumbB64?.takeIf { it.isNotEmpty() }?.let {
-                                                try {
-                                                    val bytes = android.util.Base64.decode(it, android.util.Base64.NO_WRAP)
-                                                    android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                                                } catch (e: Exception) { null }
-                                            }
-                                        }
+                                        // Use the shared bounded background decoder; decoding a video
+                                        // thumbnail inside remember ran BitmapFactory on the UI thread.
+                                        val thumb = rememberDecodedImage(thumbB64)
                                         val progressKey = "dl_${msg.id}"
                                         val dlProgress = fileUploadProgress[progressKey]
                                         val videoScope = rememberCoroutineScope()
@@ -5352,14 +5372,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                                     .background(Color.Black.copy(alpha = 0.3f))
                                                     .border(1.dp, PixGramIMAGE_BORDER, RoundedCornerShape(11.dp))
                                             ) {
-                                                val thumb = remember(attachment.thumbnailBase64) {
-                                                    attachment.thumbnailBase64?.let {
-                                                        try {
-                                                            val bytes = android.util.Base64.decode(it, android.util.Base64.NO_WRAP)
-                                                            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-                                                        } catch (e: Exception) { null }
-                                                    }
-                                                }
+                                                val thumb = rememberDecodedImage(attachment.thumbnailBase64)
                                                 if (thumb != null) {
                                                     Image(bitmap = thumb, contentDescription = "Video thumbnail", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                                 }
@@ -6168,7 +6181,11 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         }
 
                         IconButton(
-                            onClick = { currentBase64?.let { saveBase64ImageToGallery(context, it) } },
+                            onClick = {
+                                currentBase64?.let { imageBase64 ->
+                                    scope.launch { saveBase64ImageToGallery(context, imageBase64) }
+                                }
+                            },
                             modifier = Modifier
                                 .size(40.dp)
                                 .background(Color.Black.copy(alpha = 0.5f), CircleShape)
