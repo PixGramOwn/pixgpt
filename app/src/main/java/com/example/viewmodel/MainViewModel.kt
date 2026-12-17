@@ -173,6 +173,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // SEARCH FIELDS
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+    private var searchRequestJob: Job? = null
 
     private val _searchResults = MutableStateFlow<List<ProfileObj>>(emptyList())
     val searchResults: StateFlow<List<ProfileObj>> = _searchResults.asStateFlow()
@@ -409,6 +410,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun pushScreen(screen: AppScreen) {
         val current = _screenStack.value.toMutableList()
         if (current.lastOrNull() != screen) {
+            if (screen == AppScreen.SEARCH) resetSearchState()
             current.add(screen)
             _screenStack.value = current
         }
@@ -417,9 +419,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun popScreen() {
         val current = _screenStack.value.toMutableList()
         if (current.size > 1) {
-            current.removeAt(current.size - 1)
+            val leaving = current.removeAt(current.size - 1)
+            if (leaving == AppScreen.SEARCH) resetSearchState()
             _screenStack.value = current
         }
+    }
+
+    private fun resetSearchState() {
+        searchRequestJob?.cancel()
+        searchRequestJob = null
+        _searchQuery.value = ""
+        _searchResults.value = emptyList()
     }
 
     fun selectLanguage(lang: String) {
@@ -1406,23 +1416,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // SEARCH ACTIONS
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
-        if (query.trim().isEmpty()) {
+        searchRequestJob?.cancel()
+        if (query.isBlank()) {
             _searchResults.value = emptyList()
             return
         }
-        executeSearch(query)
-    }
-
-    private fun executeSearch(query: String) {
-        viewModelScope.launch {
+        // Debounce typing and cancel stale requests to avoid repeated list refreshes.
+        searchRequestJob = viewModelScope.launch {
+            delay(280)
+            val requestedQuery = query.trim()
             try {
-                val api = RetrofitClient.getService(getApplication())
-                val response = api.searchUser(query)
-                if (response.isSuccessful && response.body() != null) {
+                val response = withContext(Dispatchers.IO) {
+                    RetrofitClient.getService(getApplication()).searchUser(requestedQuery)
+                }
+                if (requestedQuery == _searchQuery.value.trim() &&
+                    response.isSuccessful && response.body() != null
+                ) {
                     _searchResults.value = response.body()!!.results
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Search query failure", e)
+                if (requestedQuery == _searchQuery.value.trim()) {
+                    _searchResults.value = emptyList()
+                }
             }
         }
     }
