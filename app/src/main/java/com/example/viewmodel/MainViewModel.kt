@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
@@ -1224,6 +1225,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val imageCompressionJobs = java.util.Collections.synchronizedMap(
         mutableMapOf<android.net.Uri, kotlinx.coroutines.Deferred<String?>>()
     )
+    // Keep large bitmap decodes/encodes bounded on low-memory phones.
+    private val imageCompressionSemaphore = kotlinx.coroutines.sync.Semaphore(2)
     // Uris whose pre-compression is still running — the composer UI shows a small spinner over
     // these thumbnails so the user can see a photo isn't "ready" to send yet.
     val compressingImageUris = MutableStateFlow<Set<android.net.Uri>>(emptySet())
@@ -1270,7 +1273,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             val outputStream = java.io.ByteArrayOutputStream()
-            outputBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, outputStream)
+            outputBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, outputStream)
             return android.util.Base64.encodeToString(
                 outputStream.toByteArray(),
                 android.util.Base64.NO_WRAP
@@ -3877,7 +3880,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             compressingImageUris.value = compressingImageUris.value + uri
             val job = viewModelScope.async(Dispatchers.IO) {
                 val result = try {
-                    compressImageToBase64(uri)
+                    imageCompressionSemaphore.withPermit {
+                        compressImageToBase64(uri)
+                    }
                 } catch (e: Exception) {
                     null
                 }
