@@ -3533,6 +3533,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
         }
     }
     var showAttachMenu by remember { mutableStateOf(false) }
+    var showStickerPicker by remember { mutableStateOf(false) }
     val mediaPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(20)
     ) { uris: List<android.net.Uri> ->
@@ -5248,6 +5249,28 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                             }
                                         )
                                         DropdownMenuItem(
+                                            text = { Text("Clipboarddan rasm") },
+                                            leadingIcon = { Icon(Icons.Default.ContentPaste, contentDescription = null) },
+                                            onClick = {
+                                                showAttachMenu = false
+                                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                                    as? android.content.ClipboardManager
+                                                val clip = clipboard?.primaryClip
+                                                val item = if (clip != null && clip.itemCount > 0) clip.getItemAt(0) else null
+                                                val imageUri = item?.uri ?: item?.intent?.data
+                                                val mime = imageUri?.let { context.contentResolver.getType(it) }
+                                                if (imageUri != null && mime?.startsWith("image/") == true) {
+                                                    viewModel.attachImages(listOf(imageUri))
+                                                } else {
+                                                    android.widget.Toast.makeText(
+                                                        context,
+                                                        "Clipboardda yuboriladigan rasm topilmadi",
+                                                        android.widget.Toast.LENGTH_SHORT
+                                                    ).show()
+                                                }
+                                            }
+                                        )
+                                        DropdownMenuItem(
                                             text = { Text("Fayl") },
                                             leadingIcon = { Icon(Icons.Default.InsertDriveFile, contentDescription = null) },
                                             onClick = {
@@ -5263,6 +5286,58 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                         .padding(horizontal = 4.dp, vertical = 8.dp)
                                 ) {
                                     ChatMessageField(viewModel)
+                                }
+                                Box {
+                                    IconButton(
+                                        onClick = { showStickerPicker = true },
+                                        modifier = Modifier.size(36.dp).testTag("sticker_picker_button")
+                                    ) {
+                                        Text("☺", color = Color.White.copy(alpha = 0.78f), fontSize = 23.sp)
+                                    }
+                                    DropdownMenu(
+                                        expanded = showStickerPicker,
+                                        onDismissRequest = { showStickerPicker = false },
+                                        modifier = Modifier
+                                            .background(Color(0xFF1B1B1B), RoundedCornerShape(18.dp))
+                                            .padding(8.dp)
+                                    ) {
+                                        Text(
+                                            "Stickerlar",
+                                            color = Color.White.copy(alpha = 0.7f),
+                                            fontSize = 12.sp,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                        )
+                                        val stickerRows = listOf(
+                                            listOf("🥹", "🫶", "❤️", "😂"),
+                                            listOf("🥰", "😎", "✨", "🌸"),
+                                            listOf("🐻", "🐱", "🍓", "🎉")
+                                        )
+                                        stickerRows.forEach { stickerRow ->
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                stickerRow.forEach { sticker ->
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(44.dp)
+                                                            .clip(CircleShape)
+                                                            .clickable {
+                                                                showStickerPicker = false
+                                                                val wasEmpty = inputText.isBlank()
+                                                                viewModel.setChatInputText(
+                                                                    if (wasEmpty) sticker else "$inputText $sticker"
+                                                                )
+                                                                if (wasEmpty) viewModel.sendMessage()
+                                                            },
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(sticker, fontSize = 29.sp)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
