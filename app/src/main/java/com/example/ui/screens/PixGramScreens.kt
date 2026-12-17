@@ -1473,7 +1473,8 @@ fun PixGramAvatar(
     avatarBase64: String?,
     modifier: Modifier = Modifier,
     onlineBorder: Color? = null,
-    placeholderSizeFraction: Float = 0.5f
+    placeholderSizeFraction: Float = 0.5f,
+    displayName: String? = null
 ) {
     val decoded = rememberDecodedImage(avatarBase64)
     
@@ -1499,15 +1500,23 @@ fun PixGramAvatar(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFF5E5E63)), // iOS neutral gray avatar
+                        .background(Color(0xFF1B1B1B)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = "User Avatar Placeholder",
-                        tint = Color.White,
-                        modifier = Modifier.fillMaxSize(placeholderSizeFraction)
-                    )
+                    BoxWithConstraints {
+                        val initial = displayName
+                            ?.trim()
+                            ?.firstOrNull()
+                            ?.uppercaseChar()
+                            ?.toString()
+                            ?: "•"
+                        Text(
+                            text = initial,
+                            color = Color.White,
+                            fontSize = (maxWidth.value * 0.42f).coerceIn(16f, 56f).sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
@@ -2833,6 +2842,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                                 Box(contentAlignment = Alignment.BottomEnd) {
                                     PixGramAvatar(
                                         avatarBase64 = currentDetails.avatar,
+                                        displayName = currentDetails.name,
                                         modifier = Modifier
                                             .size(80.dp)
                                             .border(2.dp, PixGramONLINE, CircleShape)
@@ -2928,6 +2938,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                                 ) {
                                     PixGramAvatar(
                                         avatarBase64 = details.avatar,
+                                        displayName = details.name,
                                         modifier = Modifier.size(44.dp)
                                     )
                                     
@@ -3094,6 +3105,7 @@ fun ChatRowItem(partner: ChatPartnerEntity, onClick: () -> Unit) {
             // iOS has no presence dots in the chat list: only show the green one while online.
             PixGramAvatar(
                 avatarBase64 = partner.avatar,
+                displayName = partner.name,
                 modifier = Modifier.size(54.dp),
                 onlineBorder = if (partner.online) PixGramONLINE else null
             )
@@ -3362,7 +3374,17 @@ fun SearchRowItem(profile: ProfileObj, onClick: () -> Unit) {
                     contentScale = ContentScale.Crop
                 )
             } else {
-                Icon(Icons.Default.Person, contentDescription = "Searched User", tint = Color.White, modifier = Modifier.size(20.dp))
+                Box(
+                    modifier = Modifier.fillMaxSize().background(Color(0xFF1B1B1B)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = profile.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•",
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
         }
 
@@ -3907,6 +3929,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                     val displayAvatar = partnerProfileDetails?.avatar ?: partner!!.avatar
                     PixGramAvatar(
                         avatarBase64 = displayAvatar,
+                        displayName = partnerProfileDetails?.name ?: partner!!.name,
                         modifier = Modifier
                             .size(160.dp)
                             .border(3.dp, partnerStatusColor, CircleShape),
@@ -4028,6 +4051,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 ) {
                     PixGramAvatar(
                         avatarBase64 = partner!!.avatar,
+                        displayName = partner!!.name,
                         modifier = Modifier.size(42.dp),
                         onlineBorder = partnerStatusColor
                     )
@@ -4460,6 +4484,8 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         is ChatItem.SingleMessage -> item.msg.type == "image"
                         is ChatItem.GroupedImages -> true
                     }
+                    val isStickerOnlyBubble =
+                        item is ChatItem.SingleMessage && item.msg.type == "sticker"
 
                     if (isImageOnlyBubble) {
                         val replyRepresentative = when (item) {
@@ -4663,16 +4689,23 @@ fun Screen7Chat(viewModel: MainViewModel) {
                     Box(
                         modifier = Modifier
                             .widthIn(max = 290.dp)
-                            .background(
-                                brush = if (isMine) IOSSentBubbleBrush else SolidColor(IOSBubbleIn),
-                                shape = RoundedCornerShape(
-                                    topStart = 19.dp,
-                                    topEnd = 19.dp,
-                                    bottomStart = if (isMine) 19.dp else 5.dp,
-                                    bottomEnd = if (isMine) 5.dp else 19.dp
-                                )
+                            .then(
+                                if (isStickerOnlyBubble) {
+                                    Modifier
+                                } else {
+                                    Modifier
+                                        .background(
+                                            brush = if (isMine) IOSSentBubbleBrush else SolidColor(IOSBubbleIn),
+                                            shape = RoundedCornerShape(
+                                                topStart = 19.dp,
+                                                topEnd = 19.dp,
+                                                bottomStart = if (isMine) 19.dp else 5.dp,
+                                                bottomEnd = if (isMine) 5.dp else 19.dp
+                                            )
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                                }
                             )
-                            .padding(horizontal = 10.dp, vertical = 7.dp)
                     ) {
                         Column {
                             when (item) {
@@ -4906,6 +4939,14 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                                 )
                                             }
                                         }
+                                    } else if (msg.type == "sticker") {
+                                        Text(
+                                            text = msg.text,
+                                            color = Color.White,
+                                            fontSize = 66.sp,
+                                            lineHeight = 72.sp,
+                                            modifier = Modifier.padding(vertical = 1.dp)
+                                        )
                                     } else {
                                         Text(
                                             text = msg.text,
@@ -5416,7 +5457,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                                     as? android.content.ClipboardManager
                                                 val clip = clipboard?.primaryClip
                                                 val item = if (clip != null && clip.itemCount > 0) clip.getItemAt(0) else null
-                                                val imageUri = item?.uri ?: item?.intent?.data
+                                                val uriFromText = item?.text?.toString()?.trim()?.let { raw ->
+                                                    runCatching { Uri.parse(raw) }.getOrNull()?.takeIf {
+                                                        it.scheme == "content" || it.scheme == "file"
+                                                    }
+                                                }
+                                                val imageUri = item?.uri ?: item?.intent?.data ?: uriFromText
                                                 val mime = imageUri?.let { context.contentResolver.getType(it) }
                                                 val isImageClip = clip?.description?.hasMimeType("image/*") == true ||
                                                     mime?.startsWith("image/") == true
@@ -5469,9 +5515,9 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                         )
                                         val stickerRows = listOf(
-                                            listOf("🥹", "🫶", "❤️", "😂"),
-                                            listOf("🥰", "😎", "✨", "🌸"),
-                                            listOf("🐻", "🐱", "🍓", "🎉")
+                                            listOf("🥹", "🫶", "💗", "✨"),
+                                            listOf("😽", "❤️‍🔥", "🌷", "🎀"),
+                                            listOf("🧸", "🫠", "😎", "💌")
                                         )
                                         stickerRows.forEach { stickerRow ->
                                             Row(
@@ -5481,22 +5527,25 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                                 stickerRow.forEach { sticker ->
                                                     Box(
                                                         modifier = Modifier
-                                                            .size(44.dp)
-                                                            .shadow(5.dp, CircleShape)
-                                                            .clip(CircleShape)
-                                                            .background(Color.White.copy(alpha = 0.055f))
-                                                            .border(0.8.dp, Color.White.copy(alpha = 0.16f), CircleShape)
+                                                            .size(50.dp)
+                                                            .shadow(7.dp, RoundedCornerShape(17.dp))
+                                                            .clip(RoundedCornerShape(17.dp))
+                                                            .background(
+                                                                Brush.verticalGradient(
+                                                                    listOf(
+                                                                        Color.White.copy(alpha = 0.13f),
+                                                                        Color.White.copy(alpha = 0.045f)
+                                                                    )
+                                                                )
+                                                            )
+                                                            .border(0.8.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(17.dp))
                                                             .clickable {
                                                                 showStickerPicker = false
-                                                                val wasEmpty = inputText.isBlank()
-                                                                viewModel.setChatInputText(
-                                                                    if (wasEmpty) sticker else "$inputText $sticker"
-                                                                )
-                                                                if (wasEmpty) viewModel.sendMessage()
+                                                                viewModel.sendStickerMessage(sticker)
                                                             },
                                                         contentAlignment = Alignment.Center
                                                     ) {
-                                                        Text(sticker, fontSize = 29.sp)
+                                                        Text(sticker, fontSize = 32.sp)
                                                     }
                                                 }
                                             }
@@ -5515,16 +5564,21 @@ fun Screen7Chat(viewModel: MainViewModel) {
                     val hasMessageOrImage = inputHasText || attachedImageUris.isNotEmpty() || pendingFiles.isNotEmpty()
 
                     if (hasMessageOrImage && !isRecording) {
-                        IconButton(
-                            onClick = {
-                                if (editingMessage != null) viewModel.submitEditedMessage() else viewModel.sendMessage()
-                            },
-                            modifier = Modifier
-                                .size(44.dp)
-                                .background(PixGramBTN, CircleShape)
-                                .testTag("send_button")
+                        Box(
+                            modifier = Modifier.size(56.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Default.ArrowUpward, contentDescription = "Yuborish", tint = Color.White, modifier = Modifier.size(24.dp))
+                            IconButton(
+                                onClick = {
+                                    if (editingMessage != null) viewModel.submitEditedMessage() else viewModel.sendMessage()
+                                },
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .background(PixGramBTN, CircleShape)
+                                    .testTag("send_button")
+                            ) {
+                                Icon(Icons.Default.ArrowUpward, contentDescription = "Yuborish", tint = Color.White, modifier = Modifier.size(24.dp))
+                            }
                         }
                     } else {
                         // Press-and-hold to record (WhatsApp/Telegram style): recording starts the
@@ -8004,7 +8058,7 @@ private fun ChatMessageField(viewModel: MainViewModel) {
             Text(
                 text = "Text message",
                 color = PixGramTEXT_HINT,
-                fontSize = 16.sp
+                fontSize = 17.sp
             )
         }
         BasicTextField(
@@ -8012,13 +8066,13 @@ private fun ChatMessageField(viewModel: MainViewModel) {
             onValueChange = { viewModel.setChatInputText(it) },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 42.dp, max = 104.dp)
-                .padding(vertical = 9.dp)
+                .heightIn(min = 42.dp, max = 96.dp)
+                .padding(vertical = 7.dp)
                 .testTag("message_input"),
             textStyle = androidx.compose.ui.text.TextStyle(
                 color = Color.White,
-                fontSize = 16.sp,
-                lineHeight = 22.sp
+                fontSize = 17.sp,
+                lineHeight = 23.sp
             ),
             cursorBrush = androidx.compose.ui.graphics.SolidColor(PixGramBF),
             maxLines = 4
