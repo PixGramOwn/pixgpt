@@ -4017,8 +4017,9 @@ fun Screen7Chat(viewModel: MainViewModel) {
         // CHAT HEADER TOPBAR
         if (isSelectionMode) {
             Surface(
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                color = Color(0xFF0C0C10).copy(alpha = 0.80f)
+                modifier = Modifier.fillMaxWidth().height(56.dp).iosGlassSurface(shape = RoundedCornerShape(0.dp), elevation = 0.dp),
+                color = Color.Transparent,
+                tonalElevation = 0.dp
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -4049,8 +4050,9 @@ fun Screen7Chat(viewModel: MainViewModel) {
             }
         } else {
         Surface(
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            color = Color(0xFF0C0C10).copy(alpha = 0.80f)
+            modifier = Modifier.fillMaxWidth().height(56.dp).iosGlassSurface(shape = RoundedCornerShape(0.dp), elevation = 0.dp),
+                color = Color.Transparent,
+                tonalElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
