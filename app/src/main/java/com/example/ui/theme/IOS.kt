@@ -93,8 +93,9 @@ fun Modifier.iosGlassSurface(
     .background(
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF28282C).copy(alpha = 0.76f),
-                Color(0xFF111114).copy(alpha = 0.90f)
+                Color(0xFF77777D).copy(alpha = 0.30f),
+                Color(0xFF34343A).copy(alpha = 0.46f),
+                Color(0xFF17171B).copy(alpha = 0.54f)
             )
         ),
         shape = shape
