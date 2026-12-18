@@ -271,7 +271,7 @@ fun IOSTabBar(
             .padding(horizontal = 20.dp, vertical = 10.dp)
             .height(64.dp)
             .shadow(
-                elevation = 14.dp,
+                elevation = 5.dp,
                 shape = CircleShape,
                 ambientColor = Color.Black,
                 spotColor = Color.Black
@@ -484,8 +484,7 @@ fun IOSSearchPill(
         modifier = modifier
             .fillMaxWidth()
             .height(36.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(IOSFill)
+            .iosGlassSurface(shape = RoundedCornerShape(10.dp), elevation = 1.dp)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically
