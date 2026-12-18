@@ -5456,7 +5456,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                         onClick = { showAttachMenu = true },
                                         modifier = Modifier
                                             .size(38.dp)
-                                            .shadow(5.dp, CircleShape, clip = false)
+                                            .shadow(2.dp, CircleShape, clip = false)
                                             .clip(CircleShape)
                                             .background(Color.White.copy(alpha = 0.075f))
                                             .border(0.8.dp, Color.White.copy(alpha = 0.13f), CircleShape)
@@ -5537,19 +5537,19 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                     ChatMessageField(viewModel)
                                 }
                                 Box {
-                                    IconButton(
-                                        onClick = { showStickerPicker = true },
+                                    Box(
                                         modifier = Modifier
                                             .size(42.dp)
                                             .clip(CircleShape)
-                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { showStickerPicker = true }
-                                            .testTag("sticker_picker_button")
+                                            .clickable { showStickerPicker = true }
+                                            .testTag("sticker_picker_button"),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             Icons.Default.EmojiEmotions,
                                             contentDescription = "Stikerlar",
-                                            tint = Color.White.copy(alpha = 0.84f),
-                                            modifier = Modifier.size(29.dp)
+                                            tint = Color.White.copy(alpha = 0.90f),
+                                            modifier = Modifier.size(31.dp)
                                         )
                                     }
                                     if (showStickerPicker) {
@@ -5584,7 +5584,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 },
                                 modifier = Modifier
                                     .size(44.dp)
-                                    .shadow(9.dp, CircleShape, clip = false)
+                                    .shadow(3.dp, CircleShape, clip = false)
                                     .clip(CircleShape)
                                     .background(
                                         Brush.verticalGradient(
@@ -5661,7 +5661,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             modifier = Modifier
                                 .size(44.dp)
                                 .graphicsLayer { scaleX = micPressScale.value; scaleY = micPressScale.value }
-                                .shadow(9.dp, CircleShape, clip = false)
+                                .shadow(3.dp, CircleShape, clip = false)
                                 .clip(CircleShape)
                                 .background(
                                     if (isRecording) {
