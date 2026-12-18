@@ -5077,7 +5077,6 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         Text("Chatni o'chirish", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
-            }
         } else {
             Column(modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(horizontal = 8.dp, vertical = 4.dp)) {
                     if (editingMessage != null) {
@@ -5777,7 +5776,6 @@ fun Screen7Chat(viewModel: MainViewModel) {
                     }
                     }
                 }
-            }
         }
 
         // IN-APP VIDEO PLAYER — plays downloaded videos inside PixGram (never hands off to an
