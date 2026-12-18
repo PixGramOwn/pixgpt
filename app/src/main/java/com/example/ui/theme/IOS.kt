@@ -86,25 +86,25 @@ import kotlinx.coroutines.launch
 // crisp without adding a costly full-screen blur on lower-end Android devices.
 fun Modifier.iosGlassSurface(
     shape: Shape = RoundedCornerShape(18.dp),
-    elevation: Dp = 12.dp
+    elevation: Dp = 3.dp
 ): Modifier = this
     .shadow(elevation = elevation, shape = shape, clip = false)
     .clip(shape)
     .background(
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color(0xFF77777D).copy(alpha = 0.30f),
-                Color(0xFF34343A).copy(alpha = 0.46f),
-                Color(0xFF17171B).copy(alpha = 0.54f)
+                Color.White.copy(alpha = 0.105f),
+                Color(0xFF777D89).copy(alpha = 0.10f),
+                Color(0xFF181A20).copy(alpha = 0.28f)
             )
         ),
         shape = shape
     )
     .border(
-        width = 0.8.dp,
+        width = 0.7.dp,
         brush = Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.20f),
+                Color.White.copy(alpha = 0.22f),
                 Color.White.copy(alpha = 0.035f)
             )
         ),
