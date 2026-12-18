@@ -5153,14 +5153,30 @@ fun Screen7Chat(viewModel: MainViewModel) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(CircleShape)
-                            .background(Brush.verticalGradient(listOf(Color(0xFF232327), Color(0xFF18181B))))
+                            .shadow(15.dp, RoundedCornerShape(28.dp), clip = false)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.135f),
+                                        Color(0xFF626A78).copy(alpha = 0.17f),
+                                        Color(0xFF11141A).copy(alpha = 0.66f)
+                                    )
+                                )
+                            )
                             .border(
                                 0.9.dp,
-                                Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.035f))),
-                                CircleShape
+                                Brush.linearGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = 0.28f),
+                                        Color.White.copy(alpha = 0.075f),
+                                        Color(0xFF8CCBFF).copy(alpha = 0.13f),
+                                        Color.White.copy(alpha = 0.055f)
+                                    )
+                                ),
+                                RoundedCornerShape(28.dp)
                             )
-                            .padding(horizontal = 7.dp, vertical = 4.dp),
+                            .padding(horizontal = 7.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (isRecording) {
@@ -5431,13 +5447,19 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 Box {
                                     IconButton(
                                         onClick = { showAttachMenu = true },
-                                        modifier = Modifier.size(34.dp).testTag("attachment_button")
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .shadow(5.dp, CircleShape, clip = false)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.075f))
+                                            .border(0.8.dp, Color.White.copy(alpha = 0.13f), CircleShape)
+                                            .testTag("attachment_button")
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.AttachFile,
                                             contentDescription = "Biriktirish",
-                                            tint = PixGramBF,
-                                            modifier = Modifier.size(21.dp)
+                                            tint = Color(0xFF8FC7FF),
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                     DropdownMenu(
@@ -5502,20 +5524,25 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .padding(horizontal = 4.dp, vertical = 8.dp)
+                                        .padding(horizontal = 5.dp, vertical = 3.dp)
                                 ) {
                                     ChatMessageField(viewModel)
                                 }
                                 Box {
                                     IconButton(
                                         onClick = { showStickerPicker = true },
-                                        modifier = Modifier.size(36.dp).testTag("sticker_picker_button")
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.065f))
+                                            .border(0.8.dp, Color.White.copy(alpha = 0.11f), CircleShape)
+                                            .testTag("sticker_picker_button")
                                     ) {
                                         Icon(
                                             Icons.Default.EmojiEmotions,
                                             contentDescription = "Stikerlar",
-                                            tint = Color.White.copy(alpha = 0.78f),
-                                            modifier = Modifier.size(22.dp)
+                                            tint = Color.White.copy(alpha = 0.84f),
+                                            modifier = Modifier.size(21.dp)
                                         )
                                     }
                                     if (showStickerPicker) {
@@ -5550,7 +5577,20 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 },
                                 modifier = Modifier
                                     .size(44.dp)
-                                    .background(PixGramBTN, CircleShape)
+                                    .shadow(9.dp, CircleShape, clip = false)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(0xFF72BCFF), Color(0xFF168BFA), Color(0xFF0872DE))
+                                        )
+                                    )
+                                    .border(
+                                        0.8.dp,
+                                        Brush.verticalGradient(
+                                            listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.06f))
+                                        ),
+                                        CircleShape
+                                    )
                                     .testTag("send_button")
                             ) {
                                 Icon(Icons.Default.ArrowUpward, contentDescription = "Yuborish", tint = Color.White, modifier = Modifier.size(24.dp))
@@ -5614,8 +5654,20 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             modifier = Modifier
                                 .size(44.dp)
                                 .graphicsLayer { scaleX = micPressScale.value; scaleY = micPressScale.value }
+                                .shadow(9.dp, CircleShape, clip = false)
                                 .clip(CircleShape)
-                                .background(if (isRecording) Color(0xFFCC2222) else PixGramBTN)
+                                .background(
+                                    if (isRecording) {
+                                        Brush.verticalGradient(listOf(Color(0xFFFF7777), Color(0xFFC51D2A)))
+                                    } else {
+                                        Brush.verticalGradient(listOf(Color(0xFF72BCFF), Color(0xFF168BFA), Color(0xFF0872DE)))
+                                    }
+                                )
+                                .border(
+                                    0.8.dp,
+                                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.06f))),
+                                    CircleShape
+                                )
                                 .offset { IntOffset(micDragOffsetX.value.roundToInt(), 0) }
                                 .pointerInput(Unit) {
                                     // PointerInputScope is already a Density receiver, so keep
@@ -8169,7 +8221,7 @@ private fun ChatMessageField(viewModel: MainViewModel) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 42.dp, max = 108.dp),
+            .heightIn(min = 46.dp, max = 112.dp),
         contentAlignment = Alignment.CenterStart
     ) {
         if (inputText.isEmpty()) {
@@ -8179,7 +8231,7 @@ private fun ChatMessageField(viewModel: MainViewModel) {
                 fontFamily = FontFamily.SansSerif,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Normal,
-                modifier = Modifier.padding(start = 2.dp)
+                modifier = Modifier.padding(start = 3.dp)
             )
         }
         BasicTextField(
@@ -8187,8 +8239,8 @@ private fun ChatMessageField(viewModel: MainViewModel) {
             onValueChange = { viewModel.setChatInputText(it) },
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 42.dp, max = 108.dp)
-                .padding(vertical = 7.dp)
+                .heightIn(min = 46.dp, max = 112.dp)
+                .padding(vertical = 9.dp)
                 .testTag("message_input"),
             textStyle = androidx.compose.ui.text.TextStyle(
                 color = Color.White,
