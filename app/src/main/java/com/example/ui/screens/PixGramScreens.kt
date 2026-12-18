@@ -1649,10 +1649,8 @@ fun Screen1Language(viewModel: MainViewModel) {
             Box(
                 modifier = Modifier
                     .offset(y = animatedOffset)
-                    .background(PixGramCARD, RoundedCornerShape(16.dp))
-                    .border(1.dp, PixGramBN, RoundedCornerShape(16.dp))
                     .width(310.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
             ) {
                 Column {
                     val langs = listOf(
@@ -1894,8 +1892,8 @@ fun Screen2Phone(viewModel: MainViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
-                        .background(PixGramCARD, RoundedCornerShape(14.dp))
-                        .border(1.dp, borderGlow, RoundedCornerShape(14.dp))
+                        .iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
+                        .then(if (isFocused) Modifier.border(1.dp, PixGramBF.copy(alpha = 0.8f), RoundedCornerShape(18.dp)) else Modifier)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1991,8 +1989,8 @@ fun Screen2Phone(viewModel: MainViewModel) {
                             onClick = { viewModel.requestCode() },
                             modifier = Modifier
                                 .size(50.dp)
-                                .background(PixGramBTN, RoundedCornerShape(14.dp))
-                                .border(1.dp, Color.White, RoundedCornerShape(14.dp))
+                                .iosGlassSurface(shape = RoundedCornerShape(17.dp), elevation = 2.dp)
+                                .background(Color(0xFF168BFA).copy(alpha = 0.18f), RoundedCornerShape(17.dp))
                                 .testTag("submit_phone_button"),
                             enabled = !isLoading
                         ) {
@@ -2145,8 +2143,9 @@ fun Screen3OTP(viewModel: MainViewModel) {
                     Box(
                         modifier = Modifier
                             .size(52.dp, 56.dp)
-                            .background(PixGramCARD, RoundedCornerShape(12.dp))
-                            .border(1.dp, borderHex, RoundedCornerShape(12.dp)),
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(Color.White.copy(alpha = if (isActive) 0.105f else 0.055f))
+                            .border(0.8.dp, if (errorTrigger > 0 && digit.isEmpty()) PixGramBE else borderHex.copy(alpha = 0.68f), RoundedCornerShape(15.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         BasicTextField(
@@ -2377,12 +2376,15 @@ fun Screen4Profile(viewModel: MainViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White.copy(alpha = 0.065f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                         .testTag("name_field"),
                     shape = RoundedCornerShape(12.dp),
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = PixGramCARD,
-                        unfocusedContainerColor = PixGramCARD,
-                        disabledContainerColor = PixGramCARD,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
                         focusedTextColor = Color.White,
@@ -2418,12 +2420,15 @@ fun Screen4Profile(viewModel: MainViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White.copy(alpha = 0.065f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                         .testTag("username_field"),
                     shape = RoundedCornerShape(12.dp),
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = PixGramCARD,
-                        unfocusedContainerColor = PixGramCARD,
-                        disabledContainerColor = PixGramCARD,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
                         focusedTextColor = Color.White,
