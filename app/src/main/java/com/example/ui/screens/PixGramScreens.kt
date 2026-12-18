@@ -916,7 +916,6 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
             Screen6Search(viewModel, searchMorph)
         }
 
-        SearchMorphOverlay(searchMorph)
 
         IOSStackScreen(
             visible = screenStack.contains(AppScreen.CHAT),
@@ -1496,47 +1495,22 @@ fun rememberDecodedImage(base64Str: String?): androidx.compose.ui.graphics.Image
 @Composable
 private fun PixGramAvatarFallback(displayName: String?, modifier: Modifier = Modifier) {
     val normalizedName = displayName?.trim().orEmpty()
-    val initials = remember(normalizedName) {
-        normalizedName
-            .split(Regex("\\s+"))
-            .filter { it.isNotBlank() }
-            .take(2)
-            .mapNotNull { it.firstOrNull()?.uppercaseChar() }
-            .joinToString("")
-            .ifEmpty { "P" }
-    }
-    val palette = remember(normalizedName) {
-        val palettes = listOf(
-            listOf(Color(0xFF477AA8), Color(0xFF243E68)),
-            listOf(Color(0xFF8B5C9E), Color(0xFF493C78)),
-            listOf(Color(0xFF3F8C83), Color(0xFF245A69)),
-            listOf(Color(0xFFB06D62), Color(0xFF69405D)),
-            listOf(Color(0xFF9A844B), Color(0xFF5E4B45)),
-            listOf(Color(0xFF52749B), Color(0xFF344A78))
-        )
-        val seed = normalizedName.ifBlank { "PixGram" }.hashCode() and Int.MAX_VALUE
-        palettes[seed % palettes.size]
+    val initial = remember(normalizedName) {
+        normalizedName.firstOrNull()?.uppercaseChar()?.toString() ?: "•"
     }
 
     Box(
         modifier = modifier
             .clip(CircleShape)
-            .background(Brush.linearGradient(palette)),
+            .background(Color(0xFFB1B1B1)),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(1.dp)
-                .border(0.9.dp, Color.White.copy(alpha = 0.20f), CircleShape)
-        )
         BoxWithConstraints {
             Text(
-                text = initials,
+                text = initial,
                 color = Color.White,
-                fontSize = (maxWidth.value * if (initials.length > 1) 0.30f else 0.42f).coerceIn(15f, 44f).sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = if (initials.length > 1) 0.5.sp else 0.sp
+                fontSize = (maxWidth.value * 0.44f).coerceIn(15f, 44f).sp,
+                fontWeight = FontWeight.Medium
             )
         }
     }
@@ -2597,7 +2571,6 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 IOSSearchPill(
                     text = "Qidirish",
                     onClick = {
-                        searchMorph.begin()
                         viewModel.pushScreen(AppScreen.SEARCH)
                     }
                 )
@@ -3223,17 +3196,8 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
 
     val searchFieldFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    LaunchedEffect(searchMorph.requestId) {
-        // The input is focused only after its shared-element motion has settled. If the screen is
-        // dismissed during the morph, this wait is cancelled with the outgoing screen instead of
-        // opening the keyboard behind it.
-        if (searchMorph.requestId > 0) {
-            androidx.compose.runtime.snapshotFlow { searchMorph.completedRequestId }
-                .first { it == searchMorph.requestId }
-        } else {
-            delay(150)
-        }
-        delay(70)
+    LaunchedEffect(Unit) {
+        delay(220)
         searchFieldFocusRequester.requestFocus()
         keyboardController?.show()
     }
@@ -3242,7 +3206,6 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
         modifier = Modifier
             .fillMaxSize()
             .background(PixGramBG)
-            .graphicsLayer { alpha = if (searchMorph.isActive) searchMorph.progress else 1f }
     ) {
         // A separate material layer drops from above while the search capsule travels to its slot.
         Box(
@@ -3253,9 +3216,6 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        translationY = -56.dp.toPx() * (1f - searchMorph.progress.coerceIn(0f, 1f))
-                    }
                     .iosGlassSurface(
                         shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
                         elevation = 8.dp
@@ -3278,10 +3238,6 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                     modifier = Modifier
                         .weight(1f)
                         .height(42.dp)
-                        .onGloballyPositioned {
-                            if (searchMorph.isActive) searchMorph.targetBounds = it.boundsInRoot()
-                        }
-                        .graphicsLayer { alpha = if (searchMorph.isActive) 0f else 1f }
                         .focusRequester(searchFieldFocusRequester)
                         .testTag("search_field"),
                     textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
