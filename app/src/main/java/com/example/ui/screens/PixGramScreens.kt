@@ -8086,15 +8086,6 @@ private fun StickerPickerSheet(
     onDismiss: () -> Unit,
     onStickerSelected: (String) -> Unit
 ) {
-    val context = LocalContext.current
-    var recentStickers by remember(ownerKey) {
-        mutableStateOf(readRecentPixGramStickers(context, ownerKey))
-    }
-    var selectedCategory by remember(ownerKey) {
-        mutableStateOf(PIXGRAM_STICKER_PACKS.first().id)
-    }
-    val selectedPack = PIXGRAM_STICKER_PACKS.firstOrNull { it.id == selectedCategory }
-    val shownStickers = if (selectedCategory == "recent") recentStickers else selectedPack?.stickers.orEmpty()
     val sheetShape = RoundedCornerShape(28.dp)
 
     androidx.compose.ui.window.Dialog(
@@ -8108,174 +8099,63 @@ private fun StickerPickerSheet(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.48f))
+                    .background(Color.Black.copy(alpha = 0.42f))
                     .clickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = null
                     ) { onDismiss() }
             )
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 10.dp, vertical = 10.dp)
-                    .heightIn(max = 610.dp)
+                    .heightIn(min = 220.dp, max = 300.dp)
                     .clip(sheetShape)
                     .background(
                         Brush.verticalGradient(
-                            listOf(Color(0xFF25252A).copy(alpha = 0.99f), Color(0xFF151518).copy(alpha = 0.99f))
+                            listOf(Color(0xF225252A), Color(0xF2151518))
                         )
                     )
                     .border(
                         0.9.dp,
                         Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.045f))
+                            listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.045f))
                         ),
                         sheetShape
                     )
-                    .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null
-                    ) { }
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
                         .width(38.dp)
                         .height(4.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.24f))
+                        .background(Color.White.copy(alpha = 0.25f))
                 )
-                Spacer(modifier = Modifier.height(13.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Stikerlar", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                        Text("PixGram to‘plamlari", color = Color.White.copy(alpha = 0.56f), fontSize = 12.sp)
-                    }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Yopish", tint = Color.White.copy(alpha = 0.76f))
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(13.dp))
-
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    (PIXGRAM_STICKER_PACKS.map { it.id to it.title } + ("recent" to "Oxirgilar")).forEach { item ->
-                        val id = item.first
-                        val title = item.second
-                        val selected = selectedCategory == id
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(if (selected) PixGramBTN.copy(alpha = 0.92f) else Color.White.copy(alpha = 0.055f))
-                                .border(
-                                    0.8.dp,
-                                    if (selected) Color.White.copy(alpha = 0.17f) else Color.White.copy(alpha = 0.075f),
-                                    RoundedCornerShape(18.dp)
-                                )
-                                .clickable { selectedCategory = id }
-                                .padding(horizontal = 13.dp, vertical = 9.dp)
-                        ) {
-                            Text(
-                                text = title,
-                                color = Color.White.copy(alpha = if (selected) 1f else 0.72f),
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (selectedCategory == "recent") "So‘nggi ishlatilganlar" else selectedPack?.title ?: "Stikerlar",
-                        color = Color.White.copy(alpha = 0.83f),
-                        fontSize = 13.sp,
+                        "Stikerlar",
+                        color = Color.White,
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
-                    if (selectedCategory == "recent" && recentStickers.isNotEmpty()) {
-                        TextButton(
-                            onClick = {
-                                recentStickers = emptyList()
-                                writeRecentPixGramStickers(context, ownerKey, emptyList())
-                            },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Icon(Icons.Default.Delete, contentDescription = null, tint = Color.White.copy(alpha = 0.72f), modifier = Modifier.size(15.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Tozalash", color = Color.White.copy(alpha = 0.78f), fontSize = 12.sp)
-                        }
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Yopish", tint = Color.White.copy(alpha = 0.78f))
                     }
                 }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 360.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    if (shownStickers.isEmpty()) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().height(128.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                "Hozircha ishlatilgan stickerlar yo‘q",
-                                color = Color.White.copy(alpha = 0.5f),
-                                fontSize = 13.sp
-                            )
-                        }
-                    } else {
-                        shownStickers.chunked(4).forEach { stickerRow ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
-                            ) {
-                                stickerRow.forEach { sticker ->
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .aspectRatio(1f)
-                                            .clip(RoundedCornerShape(18.dp))
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    listOf(Color.White.copy(alpha = 0.105f), Color.White.copy(alpha = 0.035f))
-                                                )
-                                            )
-                                            .border(0.8.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp))
-                                            .clickable {
-                                                val updated = (listOf(sticker) + recentStickers.filterNot { it == sticker }).take(24)
-                                                recentStickers = updated
-                                                writeRecentPixGramStickers(context, ownerKey, updated)
-                                                onStickerSelected(sticker)
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(text = sticker, fontSize = 34.sp)
-                                    }
-                                }
-                                repeat(4 - stickerRow.size) {
-                                    Spacer(modifier = Modifier.weight(1f).aspectRatio(1f))
-                                }
-                            }
-                        }
-                    }
-                }
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    "Sticker to‘plamlari keyinroq qo‘shiladi",
+                    color = Color.White.copy(alpha = 0.66f),
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
     }
