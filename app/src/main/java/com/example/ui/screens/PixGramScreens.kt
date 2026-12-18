@@ -3252,15 +3252,7 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(listOf(Color(0xFF29292D), Color(0xFF151518))),
-                                    RoundedCornerShape(21.dp)
-                                )
-                                .border(
-                                    0.8.dp,
-                                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.045f))),
-                                    RoundedCornerShape(21.dp)
-                                )
+                                .iosGlassSurface(shape = RoundedCornerShape(21.dp), elevation = 0.dp)
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
