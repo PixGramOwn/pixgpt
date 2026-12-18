@@ -4120,9 +4120,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         DropdownMenu(
                             expanded = optionsMenuExpanded,
                             onDismissRequest = { optionsMenuExpanded = false },
-                            modifier = Modifier
-                                .background(PixGramSIDEBAR_BG)
-                                .border(1.dp, PixGramBN)
+                            modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Shikoyat qilish", color = Color.White) },
@@ -4257,6 +4255,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
         LazyColumn(
             state = lazyListState,
             modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(bottom = 10.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
             flingBehavior = rememberDampenedFlingBehavior()
         ) {
@@ -4816,18 +4815,32 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                                     }
                                             }
                                             val progress = if (isPlaying) playbackProgress else 0f
+                                            val playbackWave = if (isPlaying) {
+                                                val motion = rememberInfiniteTransition(label = "sentVoiceWater")
+                                                motion.animateFloat(
+                                                    initialValue = 0.82f,
+                                                    targetValue = 1.18f,
+                                                    animationSpec = infiniteRepeatable(
+                                                        animation = tween(520, easing = LinearEasing),
+                                                        repeatMode = RepeatMode.Reverse
+                                                    ),
+                                                    label = "sentVoiceWaveScale"
+                                                ).value
+                                            } else 1f
                                             Row(
+                                                modifier = Modifier.height(34.dp),
                                                 horizontalArrangement = Arrangement.spacedBy(1.5.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 bars.forEachIndexed { idx, level ->
                                                     val isPlayed = isPlaying && (idx.toFloat() / bars.size) < progress
+                                                    val water = if (isPlaying) playbackWave else 1f
                                                     Box(
                                                         modifier = Modifier
-                                                            .size(2.dp, level.dp)
+                                                            .size(2.dp, (level * water).coerceIn(2f, 30f).dp)
                                                             .background(
-                                                                Color.White.copy(alpha = if (isPlayed) 1f else 0.5f),
-                                                                RoundedCornerShape(1.dp)
+                                                                Color.White.copy(alpha = if (isPlayed) 1f else 0.52f),
+                                                                RoundedCornerShape(2.dp)
                                                             )
                                                     )
                                                 }
