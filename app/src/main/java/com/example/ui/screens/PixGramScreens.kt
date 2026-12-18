@@ -2794,7 +2794,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                     .clickable(enabled = false) {} // prevent touch pass-through
                     .iosGlassSurface(
                         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                        elevation = 20.dp
+                        elevation = 4.dp
                     ),
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent)
@@ -3918,10 +3918,10 @@ fun Screen7Chat(viewModel: MainViewModel) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .iosGlassSurface(shape = RoundedCornerShape(24.dp), elevation = 3.dp),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = PixGramSIDEBAR_BG),
-                border = BorderStroke(1.dp, PixGramBORDER_SIDEBAR)
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
             ) {
                 Column(
                     modifier = Modifier
@@ -6382,7 +6382,7 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 modifier = Modifier.fillMaxWidth().iosGlassSurface(
                     shape = RoundedCornerShape(18.dp),
-                    elevation = 10.dp
+                    elevation = 2.dp
                 ),
                 shape = RoundedCornerShape(18.dp)
             ) {
@@ -6404,7 +6404,9 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                         cursorBrush = SolidColor(PixGramBADGE),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.055f))
+                            .padding(horizontal = 10.dp, vertical = 11.dp)
                             .testTag("settings_name_input")
                     )
                     if (!isNameInputValid && nameInput.isNotEmpty()) {
@@ -6427,7 +6429,9 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                         cursorBrush = SolidColor(PixGramBADGE),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.055f))
+                            .padding(horizontal = 10.dp, vertical = 11.dp)
                             .testTag("settings_username_input")
                     )
                     if (!isUsernameInputValid && usernameInput.isNotEmpty()) {
@@ -6450,7 +6454,9 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                         cursorBrush = SolidColor(PixGramBADGE),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = 0.055f))
+                            .padding(horizontal = 10.dp, vertical = 11.dp)
                             .testTag("settings_bio_input")
                     )
                 }
@@ -6525,7 +6531,7 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 modifier = Modifier.fillMaxWidth().iosGlassSurface(
                     shape = RoundedCornerShape(18.dp),
-                    elevation = 10.dp
+                    elevation = 2.dp
                 ),
                 shape = RoundedCornerShape(18.dp)
             ) {
