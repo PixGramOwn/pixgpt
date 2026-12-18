@@ -2464,8 +2464,8 @@ fun Screen4Profile(viewModel: MainViewModel) {
                         onClick = { viewModel.createProfile() },
                         modifier = Modifier
                             .size(50.dp)
-                            .background(PixGramBTN, RoundedCornerShape(14.dp))
-                            .border(1.dp, Color.White, RoundedCornerShape(14.dp))
+                            .iosGlassSurface(shape = RoundedCornerShape(17.dp), elevation = 2.dp)
+                            .background(Color(0xFF168BFA).copy(alpha = 0.18f), RoundedCornerShape(17.dp))
                             .testTag("submit_profile_button"),
                         enabled = !isLoading
                     ) {
