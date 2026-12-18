@@ -4422,7 +4422,8 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
                     DropdownMenu(
                         expanded = contextMenuForItemId == item.id,
-                        onDismissRequest = { contextMenuForItemId = null }
+                        onDismissRequest = { contextMenuForItemId = null },
+                        modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
                     ) {
                         val representativeMsg = when (item) {
                             is ChatItem.SingleMessage -> item.msg
@@ -5874,7 +5875,11 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         IconButton(onClick = { showVideoSettingsMenu = true }) {
                             Icon(Icons.Default.Settings, contentDescription = "Sozlamalar", tint = Color.White)
                         }
-                        DropdownMenu(expanded = showVideoSettingsMenu, onDismissRequest = { showVideoSettingsMenu = false }) {
+                        DropdownMenu(
+                            expanded = showVideoSettingsMenu,
+                            onDismissRequest = { showVideoSettingsMenu = false },
+                            modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
+                        ) {
                             DropdownMenuItem(
                                 text = { Text("Galereyaga saqlash") },
                                 leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
@@ -5913,7 +5918,11 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         }
                         // Speed list: 0.25x and 0.5x above 1x, 1.5x and 2x below — matches the
                         // ordering asked for.
-                        DropdownMenu(expanded = showSpeedMenu, onDismissRequest = { showSpeedMenu = false }) {
+                        DropdownMenu(
+                            expanded = showSpeedMenu,
+                            onDismissRequest = { showSpeedMenu = false },
+                            modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
+                        ) {
                             listOf(0.25f, 0.5f, 1f, 1.5f, 2f).forEach { speed ->
                                 DropdownMenuItem(
                                     text = { Text("${speed}x" + if (speed == playbackSpeed) "  ✓" else "") },
@@ -7056,7 +7065,8 @@ fun ScreenLinkedDevices(viewModel: MainViewModel) {
                     // same way you would if that device had sent a sync request itself.
                     androidx.compose.material3.DropdownMenu(
                         expanded = showShareMenu,
-                        onDismissRequest = { showShareMenu = false }
+                        onDismissRequest = { showShareMenu = false },
+                        modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
                     ) {
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text("Chatlarni ulashish") },
@@ -7970,7 +7980,7 @@ fun ScreenAdminUserList(viewModel: MainViewModel) {
         AlertDialog(
             onDismissRequest = { showSpamDialog = false },
             title = { Text("Spam muddatini tanlang", color = Color.White, fontWeight = FontWeight.SemiBold) },
-            containerColor = PixGramSIDEBAR_BG,
+            containerColor = Color(0xE61D1E23),
             shape = RoundedCornerShape(24.dp),
             modifier = Modifier.border(BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)), RoundedCornerShape(24.dp)),
             text = {
