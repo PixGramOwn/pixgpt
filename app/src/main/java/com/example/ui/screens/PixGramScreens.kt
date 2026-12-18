@@ -5044,16 +5044,11 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
         // CHAT BOTTOM BAR AND VOICE CONTROLS
         if (partner?.name == "Delete Account" || partner?.username.isNullOrEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                color = Color(0xFF070707).copy(alpha = 0.96f),
-                tonalElevation = 0.dp
+            Column(
+                modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
                     Text(
                         text = "Siz bu foydalanuvchiga xabar yubora olmaysiz, chunki hisob o'chirilgan.",
                         color = PixGramTEXT_DIM,
@@ -5071,14 +5066,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 }
             }
         } else {
-            Surface(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                color = Color(0xFF070707).copy(alpha = 0.96f),
-                tonalElevation = 0.dp
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
+            Column(modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(horizontal = 8.dp, vertical = 4.dp)) {
                     if (editingMessage != null) {
                         Row(
                             modifier = Modifier
@@ -5153,30 +5141,19 @@ fun Screen7Chat(viewModel: MainViewModel) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .shadow(15.dp, RoundedCornerShape(28.dp), clip = false)
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.135f),
-                                        Color(0xFF626A78).copy(alpha = 0.17f),
-                                        Color(0xFF11141A).copy(alpha = 0.66f)
-                                    )
-                                )
-                            )
-                            .border(
-                                0.9.dp,
-                                Brush.linearGradient(
-                                    listOf(
-                                        Color.White.copy(alpha = 0.28f),
-                                        Color.White.copy(alpha = 0.075f),
-                                        Color(0xFF8CCBFF).copy(alpha = 0.13f),
-                                        Color.White.copy(alpha = 0.055f)
-                                    )
-                                ),
-                                RoundedCornerShape(28.dp)
-                            )
-                            .padding(horizontal = 7.dp, vertical = 5.dp),
+                            .padding(horizontal = 5.dp)
+                            .heightIn(min = 58.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(Brush.verticalGradient(listOf(
+                                Color.White.copy(alpha = 0.075f),
+                                Color(0xFF69717E).copy(alpha = 0.085f),
+                                Color(0xFF11141A).copy(alpha = 0.22f)
+                            )))
+                            .border(0.75.dp, Brush.verticalGradient(listOf(
+                                Color.White.copy(alpha = 0.20f),
+                                Color.White.copy(alpha = 0.035f)
+                            )), RoundedCornerShape(26.dp))
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (isRecording) {
@@ -5217,17 +5194,28 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 
                                 Spacer(modifier = Modifier.width(8.dp))
 
-                                // Animated micro waveforms
+                                // Live water-like waveform: captured mic levels plus a travelling phase.
+                                val recordingWave = rememberInfiniteTransition(label = "recordingWaterWave")
+                                val wavePhase by recordingWave.animateFloat(
+                                    initialValue = 0f,
+                                    targetValue = (Math.PI * 2.0).toFloat(),
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(920, easing = LinearEasing),
+                                        repeatMode = RepeatMode.Restart
+                                    ),
+                                    label = "recordingWavePhase"
+                                )
                                 Row(
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).height(34.dp),
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    waves.forEach { amplitudeValue ->
+                                    waves.forEachIndexed { index, amplitudeValue ->
+                                        val water = 0.58f + 0.42f * kotlin.math.abs(kotlin.math.sin(wavePhase + index * 0.42f))
                                         Box(
                                             modifier = Modifier
-                                                .size(3.dp, amplitudeValue.dp)
-                                                .background(Color(0xFF1A6FA8), RoundedCornerShape(2.dp))
+                                                .size(2.5.dp, (amplitudeValue * water).coerceIn(3f, 28f).dp)
+                                                .background(Color(0xFFB8DFFF).copy(alpha = 0.70f + water * 0.25f), RoundedCornerShape(3.dp))
                                         )
                                     }
                                 }
@@ -5532,17 +5520,16 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                     IconButton(
                                         onClick = { showStickerPicker = true },
                                         modifier = Modifier
-                                            .size(38.dp)
+                                            .size(42.dp)
                                             .clip(CircleShape)
-                                            .background(Color.White.copy(alpha = 0.065f))
-                                            .border(0.8.dp, Color.White.copy(alpha = 0.11f), CircleShape)
+                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { showStickerPicker = true }
                                             .testTag("sticker_picker_button")
                                     ) {
                                         Icon(
                                             Icons.Default.EmojiEmotions,
                                             contentDescription = "Stikerlar",
                                             tint = Color.White.copy(alpha = 0.84f),
-                                            modifier = Modifier.size(21.dp)
+                                            modifier = Modifier.size(29.dp)
                                         )
                                     }
                                     if (showStickerPicker) {
@@ -5568,7 +5555,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
                     if (hasMessageOrImage && !isRecording) {
                         Box(
-                            modifier = Modifier.size(56.dp),
+                            modifier = Modifier.size(48.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             IconButton(
@@ -5606,7 +5593,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         // A single low-level pointer loop here replaces both old handlers.
                         Box(
                             modifier = Modifier
-                                .size(56.dp), // extra room for the pulsing ring to breathe into
+                                .size(48.dp), // fixed slot: recording cannot resize the composer
                             contentAlignment = Alignment.Center
                         ) {
                             // Continuous "breathing" ring while actively recording — this, plus the
