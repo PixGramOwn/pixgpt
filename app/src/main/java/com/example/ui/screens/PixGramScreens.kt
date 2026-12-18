@@ -5470,7 +5470,8 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                     }
                                     DropdownMenu(
                                         expanded = showAttachMenu,
-                                        onDismissRequest = { showAttachMenu = false }
+                                        onDismissRequest = { showAttachMenu = false },
+                                        modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text("Surat & Video") },
@@ -5771,10 +5772,10 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                if (isRecording) Icons.Default.Stop else Icons.Default.Mic,
-                                contentDescription = "Ovoz yozish",
+                                Icons.Default.Mic,
+                                contentDescription = if (isRecording) "Ovoz yozilmoqda" else "Ovoz yozish",
                                 tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(25.dp)
                             )
                         }
                         }
