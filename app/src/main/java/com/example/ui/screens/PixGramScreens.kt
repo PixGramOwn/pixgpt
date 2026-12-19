@@ -4140,7 +4140,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { viewModel.closeChatThread() }) {
+                IconButton(
+                    onClick = { viewModel.closeChatThread() },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .iosGlassSurface(shape = CircleShape, elevation = 1.dp)
+                ) {
                     Icon(Icons.Default.ChevronLeft, contentDescription = "Back", tint = PixGramBF, modifier = Modifier.size(34.dp))
                 }
 
