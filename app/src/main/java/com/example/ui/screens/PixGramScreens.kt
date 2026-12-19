@@ -2868,12 +2868,10 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(enabled = false) {} // prevent touch pass-through
-                    .iosGlassSurface(
-                        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                        elevation = 4.dp
-                    ),
+                    .background(Color(0xFF191919), RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF191919))
             ) {
                 Column(
                     modifier = Modifier
@@ -5180,6 +5178,27 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         Text("Chatni o'chirish", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
+        } else if (isBlocked) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = 220.dp)
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .iosGlassSurface(shape = RoundedCornerShape(24.dp), elevation = 2.dp)
+                        .clickable { viewModel.toggleBlockCurrentPartner() }
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(Icons.Default.LockOpen, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Blokdan chiqarish", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                }
+            }
         } else {
             Column(modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(horizontal = 8.dp, vertical = 4.dp)) {
                     if (editingMessage != null) {
@@ -6588,8 +6607,8 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                     }
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isFormValid) PixGramBTN else PixGramBTN.copy(alpha = 0.5f),
-                    disabledContainerColor = PixGramBTN.copy(alpha = 0.3f)
+                    containerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent
                 ),
                 // Disabled both when the form itself isn't valid yet, AND while a previous save is
                 // still in flight — this prevents double-tapping "Saqlash" and firing the request twice.
@@ -6597,6 +6616,7 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
+                    .iosGlassSurface(shape = RoundedCornerShape(12.dp), elevation = 1.dp)
                     .testTag("settings_save_button"),
                 shape = RoundedCornerShape(12.dp)
             ) {
