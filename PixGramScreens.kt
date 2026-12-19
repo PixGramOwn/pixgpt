@@ -3520,7 +3520,8 @@ fun Screen7Chat(viewModel: MainViewModel) {
     var chatComposerHeightPx by remember { mutableIntStateOf(0) }
     val chatDensity = LocalDensity.current
     val listTopPad = with(chatDensity) { chatHeaderHeightPx.toDp() }
-    val listBottomPad = with(chatDensity) { chatComposerHeightPx.toDp() }
+    // Messages intentionally continue underneath the composer so the bottom-edge mask can
+    // visually pull them into the glass area instead of stopping abruptly above it.
 
     Box(modifier = Modifier
         .fillMaxSize()
@@ -3533,7 +3534,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
         LazyColumn(
             state = lazyListState,
             modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-            contentPadding = PaddingValues(top = listTopPad + 8.dp, bottom = listBottomPad + 8.dp),
+            contentPadding = PaddingValues(top = listTopPad + 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
             flingBehavior = rememberDampenedFlingBehavior()
         ) {
@@ -3622,6 +3623,32 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
                 Box(
                     modifier = Modifier
+                        .animateItem()
+                        // A subtle "vortex" at the composer edge: bubbles shrink, fade and turn
+                        // slightly as they pass behind the bottom glass region.
+                        .graphicsLayer {
+                            val layout = lazyListState.layoutInfo
+                            val itemInfo = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                            if (itemInfo != null && chatComposerHeightPx > 0) {
+                                val composerTop = layout.viewportEndOffset - chatComposerHeightPx
+                                val zoneHeight = with(chatDensity) { 112.dp.roundToPx() }.coerceAtLeast(1)
+                                val zoneStart = composerTop - zoneHeight
+                                val progress = ((itemInfo.offset + itemInfo.size - zoneStart).toFloat() / zoneHeight)
+                                    .coerceIn(0f, 1f)
+                                alpha = 1f - progress
+                                val shrink = 1f - 0.13f * progress
+                                scaleX = shrink
+                                scaleY = shrink
+                                rotationZ = -2.2f * progress
+                                translationY = with(chatDensity) { 10.dp.toPx() } * progress
+                            } else {
+                                alpha = 1f
+                                scaleX = 1f
+                                scaleY = 1f
+                                rotationZ = 0f
+                                translationY = 0f
+                            }
+                        }
                         .fillMaxWidth()
                         .background(rowBackgroundColor)
                         .pointerInput(item.id, isSelectionMode) {
@@ -4506,19 +4533,20 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
         }
 
-        // A soft ambient shadow belongs BEHIND the composer, not on the glass capsule.
-        // It rises only a short distance into the chat and fades out before reaching the messages.
+        // Ambient shadow is a separate layer BEHIND the composer. It sits just above the
+        // composer edge and fades upward into the chat; nothing dark is painted inside the field.
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .offset(y = -with(chatDensity) { chatComposerHeightPx.toDp() })
                 .fillMaxWidth()
-                .height(with(chatDensity) { chatComposerHeightPx.toDp() } + 24.dp)
+                .height(112.dp)
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
                             0.0f to Color.Transparent,
-                            0.42f to Color.Black.copy(alpha = 0.10f),
-                            1.0f to Color.Black.copy(alpha = 0.34f)
+                            0.58f to Color.Black.copy(alpha = 0.08f),
+                            1.0f to Color.Black.copy(alpha = 0.28f)
                         )
                     )
                 )
@@ -4662,7 +4690,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(24.dp))
-                                .hazeChild(state = chatHazeState, style = IOSGlassStyle)
+                                .hazeChild(state = chatHazeState, style = IOSComposerGlassStyle)
                                 .border(
                                     width = 0.7.dp,
                                     color = Color.White.copy(alpha = 0.14f),
