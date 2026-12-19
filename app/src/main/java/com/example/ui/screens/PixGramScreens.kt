@@ -2638,31 +2638,32 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 }
             }
 
-        AnimatedVisibility(
-            visible = isHomeSearchActive,
-            modifier = Modifier.weight(1f),
-            enter = fadeIn(tween(190)) + slideInVertically(
-                animationSpec = tween(260, easing = FastOutSlowInEasing),
-                initialOffsetY = { it / 28 }
-            ),
-            exit = fadeOut(tween(120)) + slideOutVertically(
-                animationSpec = tween(170, easing = FastOutSlowInEasing),
-                targetOffsetY = { it / 36 }
-            )
-        ) {
-            Screen6Search(
-                viewModel = viewModel,
-                searchMorph = searchMorph,
-                inlineMode = true,
-                modifier = Modifier.fillMaxSize(),
-                onInlineResultSelected = { profile ->
-                    isHomeSearchActive = false
-                    homeKeyboardController?.hide()
-                    viewModel.clickSearchResult(profile, closeSearchScreen = false)
-                }
-            )
-        }
-        if (!isHomeSearchActive) {
+        if (isHomeSearchActive) {
+            AnimatedVisibility(
+                visible = true,
+                modifier = Modifier.weight(1f),
+                enter = fadeIn(tween(190)) + slideInVertically(
+                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                    initialOffsetY = { it / 28 }
+                ),
+                exit = fadeOut(tween(120)) + slideOutVertically(
+                    animationSpec = tween(170, easing = FastOutSlowInEasing),
+                    targetOffsetY = { it / 36 }
+                )
+            ) {
+                Screen6Search(
+                    viewModel = viewModel,
+                    searchMorph = searchMorph,
+                    inlineMode = true,
+                    modifier = Modifier.fillMaxSize(),
+                    onInlineResultSelected = { profile ->
+                        isHomeSearchActive = false
+                        homeKeyboardController?.hide()
+                        viewModel.clickSearchResult(profile, closeSearchScreen = false)
+                    }
+                )
+            }
+        } else {
         Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
             // MAIN RIGHT PANEL WITH TRANSITION ANIMATIONS (Issue #3 solved!)
             AnimatedContent(
@@ -3221,7 +3222,7 @@ fun ChatRowItem(partner: ChatPartnerEntity, isMe: Boolean = false, onClick: () -
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = if (isMe) Modifier else Modifier.weight(1f)
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (isMe) {
                         Text(
