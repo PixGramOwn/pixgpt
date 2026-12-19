@@ -3360,7 +3360,21 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
     var isInitialScrollDone by remember { mutableStateOf(false) }
     var lastKnownLastItemId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(chatItems.size) {
+    var wasAtChatBottom by remember { mutableStateOf(true) }
+
+    // Track whether the reader is actually at the end. This is sampled continuously while
+    // scrolling, so an incoming message never pulls someone away from older messages.
+    LaunchedEffect(lazyListState) {
+        snapshotFlow {
+            val info = lazyListState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 2
+        }.collect { wasAtChatBottom = it }
+    }
+
+    // Key off the last message ID, not the list size: optimistic messages can be replaced by
+    // their server copy without changing the number of rows.
+    LaunchedEffect(chatItems.lastOrNull()?.id) {
         if (chatItems.isNotEmpty()) {
             val newLastId = chatItems.last().id
             if (!isInitialScrollDone) {
@@ -3370,12 +3384,11 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 isInitialScrollDone = true
                 lastKnownLastItemId = newLastId
             } else if (newLastId != lastKnownLastItemId) {
-                // The last item actually changed -> a new message was sent/received at the bottom,
-                // so it's correct to scroll down to it. If chatItems.size changed but the last item
-                // is the same, older history was just prepended by loadOlderMessages() while the
-                // user was scrolling up to read it — don't yank their scroll position back down.
-                lazyListState.animateScrollToItem(chatItems.size - 1)
+                val shouldFollowNewMessage = wasAtChatBottom
                 lastKnownLastItemId = newLastId
+                if (shouldFollowNewMessage) {
+                    lazyListState.animateScrollToItem(chatItems.size - 1)
+                }
             }
         }
     }
@@ -4492,8 +4505,25 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
         }
 
-        // Composer area: no bar of its own any more — only the field capsule below is glass, so the
-        // messages and wallpaper stay visible around it.
+        // A soft ambient shadow belongs BEHIND the composer, not on the glass capsule.
+        // It rises only a short distance into the chat and fades out before reaching the messages.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(with(chatDensity) { chatComposerHeightPx.toDp() } + 24.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Transparent,
+                            0.42f to Color.Black.copy(alpha = 0.10f),
+                            1.0f to Color.Black.copy(alpha = 0.34f)
+                        )
+                    )
+                )
+        )
+
+        // Composer surface itself stays clear glass; the ambient shadow is drawn separately behind it.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
