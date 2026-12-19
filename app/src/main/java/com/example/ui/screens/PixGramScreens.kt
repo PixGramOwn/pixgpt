@@ -4608,7 +4608,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         onDismissRequest = { contextMenuForItemId = null },
                         containerColor = Color(0xE61F1F1F),
                         shadowElevation = 0.dp,
-                        modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
+                        modifier = Modifier.iosClearGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
                     ) {
                         val representativeMsg = when (item) {
                             is ChatItem.SingleMessage -> item.msg
@@ -5364,27 +5364,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             .fillMaxWidth()
                             .padding(horizontal = 9.dp)
                             .heightIn(min = 56.dp)
-                            .iosGlassSurface(shape = RoundedCornerShape(26.dp), elevation = 0.dp)
-                            .drawBehind {
-                                val fadeStart = size.height * 0.48f
-                                val shadowDepth = 25.dp.toPx()
-                                drawRect(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Black.copy(alpha = 0.30f),
-                                            Color.Black.copy(alpha = 0.13f),
-                                            Color.Transparent
-                                        ),
-                                        startY = fadeStart,
-                                        endY = size.height + shadowDepth
-                                    ),
-                                    topLeft = androidx.compose.ui.geometry.Offset(0f, fadeStart),
-                                    size = androidx.compose.ui.geometry.Size(
-                                        size.width,
-                                        size.height - fadeStart + shadowDepth
-                                    )
-                                )
-                            }
+                            .iosClearGlassSurface(shape = RoundedCornerShape(26.dp), elevation = 0.dp)
                             .padding(horizontal = 6.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -6728,7 +6708,7 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
-                    .iosGlassSurface(shape = RoundedCornerShape(12.dp), elevation = 1.dp)
+                    .iosClearGlassSurface(shape = RoundedCornerShape(12.dp), elevation = 1.dp)
                     .testTag("settings_save_button"),
                 shape = RoundedCornerShape(12.dp)
             ) {
