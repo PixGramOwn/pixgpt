@@ -2501,6 +2501,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
     val selectedLang by viewModel.selectedLanguage.collectAsState()
     val myName by viewModel.myName.collectAsState()
     val partners by viewModel.chatPartners.collectAsState()
+    val myPhone by viewModel.myPhone.collectAsState()
     var currentTab by remember { mutableStateOf("chats") } // "chats", "groups", "news", "settings"
     var showAccountSheet by remember { mutableStateOf(false) }
     var isHomeSearchActive by remember { mutableStateOf(false) }
@@ -2637,19 +2638,31 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 }
             }
 
-        if (isHomeSearchActive) {
+        AnimatedVisibility(
+            visible = isHomeSearchActive,
+            modifier = Modifier.weight(1f),
+            enter = fadeIn(tween(190)) + slideInVertically(
+                animationSpec = tween(260, easing = FastOutSlowInEasing),
+                initialOffsetY = { it / 28 }
+            ),
+            exit = fadeOut(tween(120)) + slideOutVertically(
+                animationSpec = tween(170, easing = FastOutSlowInEasing),
+                targetOffsetY = { it / 36 }
+            )
+        ) {
             Screen6Search(
                 viewModel = viewModel,
                 searchMorph = searchMorph,
                 inlineMode = true,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxSize(),
                 onInlineResultSelected = { profile ->
                     isHomeSearchActive = false
                     homeKeyboardController?.hide()
                     viewModel.clickSearchResult(profile, closeSearchScreen = false)
                 }
             )
-        } else {
+        }
+        if (!isHomeSearchActive) {
         Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
             // MAIN RIGHT PANEL WITH TRANSITION ANIMATIONS (Issue #3 solved!)
             AnimatedContent(
@@ -2763,7 +2776,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                                     flingBehavior = rememberDampenedFlingBehavior()
                                 ) {
                                     items(partners, key = { it.phone }) { partner ->
-                                        ChatRowItem(partner) {
+                                        ChatRowItem(partner, isMe = partner.phone == myPhone) {
                                             viewModel.openChatThread(partner)
                                         }
                                     }
@@ -3169,7 +3182,7 @@ fun formatChatListTime(ts: Long): String {
 }
 
 @Composable
-fun ChatRowItem(partner: ChatPartnerEntity, onClick: () -> Unit) {
+fun ChatRowItem(partner: ChatPartnerEntity, isMe: Boolean = false, onClick: () -> Unit) {
     val timeLabel = remember(partner.lastMsgTimestamp) { formatChatListTime(partner.lastMsgTimestamp) }
     val hasUnread = partner.unreadCount > 0
 
@@ -3208,8 +3221,17 @@ fun ChatRowItem(partner: ChatPartnerEntity, onClick: () -> Unit) {
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        modifier = if (isMe) Modifier else Modifier.weight(1f)
                     )
+                    if (isMe) {
+                        Text(
+                            text = "[me]",
+                            color = Color.White.copy(alpha = 0.70f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(start = 5.dp)
+                        )
+                    }
                     if (timeLabel.isNotEmpty()) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -3931,6 +3953,28 @@ fun Screen7Chat(viewModel: MainViewModel) {
         }
         Log.d("PixGramPerf", "Screen7Chat: chatItems grouping took ${System.currentTimeMillis() - groupingStartTime}ms for ${visibleMessages.size} messages -> ${items.size} items")
         items
+    }
+
+    // Keep the reader's position stable. A new message only follows the bottom when the
+    // reader was already there; messages arriving while they browse history never pull the list.
+    var wasAtChatBottom by remember { mutableStateOf(true) }
+    LaunchedEffect(lazyListState) {
+        snapshotFlow {
+            val info = lazyListState.layoutInfo
+            info.totalItemsCount > 0 &&
+                info.visibleItemsInfo.lastOrNull()?.index == info.totalItemsCount - 1
+        }.collect { wasAtChatBottom = it }
+    }
+    var previousChatItemCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(chatItems.size) {
+        val newCount = chatItems.size
+        if (previousChatItemCount > 0 && newCount > previousChatItemCount && wasAtChatBottom) {
+            lazyListState.animateScrollToItem(
+                index = newCount - 1,
+                scrollOffset = 0
+            )
+        }
+        previousChatItemCount = newCount
     }
 
     var showPartnerProfileDialog by remember { mutableStateOf(false) }
@@ -5276,9 +5320,27 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             .fillMaxWidth()
                             .padding(horizontal = 9.dp)
                             .heightIn(min = 56.dp)
-                            .background(Color(0xFF1F1F1F), RoundedCornerShape(26.dp))
                             .iosGlassSurface(shape = RoundedCornerShape(26.dp), elevation = 0.dp)
-                            .shadow(6.dp, RoundedCornerShape(26.dp), clip = false, ambientColor = Color.Black.copy(alpha = 0.32f), spotColor = Color.Black.copy(alpha = 0.38f))
+                            .drawBehind {
+                                val fadeStart = size.height * 0.48f
+                                val shadowDepth = 25.dp.toPx()
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(
+                                            Color.Black.copy(alpha = 0.30f),
+                                            Color.Black.copy(alpha = 0.13f),
+                                            Color.Transparent
+                                        ),
+                                        startY = fadeStart,
+                                        endY = size.height + shadowDepth
+                                    ),
+                                    topLeft = androidx.compose.ui.geometry.Offset(0f, fadeStart),
+                                    size = androidx.compose.ui.geometry.Size(
+                                        size.width,
+                                        size.height - fadeStart + shadowDepth
+                                    )
+                                )
+                            }
                             .padding(horizontal = 6.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
