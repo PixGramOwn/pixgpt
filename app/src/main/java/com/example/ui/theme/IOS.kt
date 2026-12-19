@@ -111,6 +111,35 @@ fun Modifier.iosGlassSurface(
         shape = shape
     )
 
+// Color-neutral Liquid Glass: keeps the underlying image/content visible and avoids the
+// dark tinted fill used by the heavier legacy glass surface.
+fun Modifier.iosClearGlassSurface(
+    shape: Shape = RoundedCornerShape(18.dp),
+    elevation: Dp = 1.dp
+): Modifier = this
+    .shadow(elevation = elevation, shape = shape, clip = false)
+    .clip(shape)
+    .background(
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.055f),
+                Color.White.copy(alpha = 0.018f),
+                Color.Transparent
+            )
+        ),
+        shape = shape
+    )
+    .border(
+        width = 0.7.dp,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.24f),
+                Color.White.copy(alpha = 0.055f)
+            )
+        ),
+        shape = shape
+    )
+
 // ───────────────────────── Motion ─────────────────────────
 // iOS push/pop feel: fast start, long soft landing. 0.32/0.72/0/1 is the curve UIKit's
 // navigation push resolves to. Only the screen's x-translation animates (GPU-friendly),
