@@ -2532,7 +2532,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (isHomeSearchActive) "Qidiruv" else when (currentTab) {
+                    text = when (currentTab) {
                         "groups" -> "Guruhlar"
                         "news" -> "Yangiliklar"
                         else -> "Chatlar"
@@ -2580,51 +2580,59 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                     }
                 }
             }
-            Box(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .testTag("search_icon")
-            ) {
-                if (isHomeSearchActive) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(42.dp)
-                            .iosGlassSurface(shape = RoundedCornerShape(22.dp), elevation = 0.dp)
-                            .padding(start = 13.dp, end = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.Search, contentDescription = "Qidiruv", tint = PixGramTEXT_DIM, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(9.dp))
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            if (searchQuery.isEmpty()) Text("Qidiruv", color = PixGramTEXT_DIM, fontSize = 15.sp)
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { viewModel.setSearchQuery(it) },
-                                modifier = Modifier.fillMaxWidth().focusRequester(homeSearchFocusRequester).testTag("home_search_field"),
-                                textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
-                                singleLine = true,
-                                cursorBrush = SolidColor(PixGramBF)
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                isHomeSearchActive = false
-                                viewModel.clearSearchQuery()
-                            },
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Icon(Icons.Default.Close, contentDescription = "Qidiruvni yopish", tint = PixGramTEXT_DIM, modifier = Modifier.size(18.dp))
-                        }
+                    .height(36.dp)
+                    .iosGlassSurface(shape = RoundedCornerShape(10.dp), elevation = 1.dp)
+                    .clickable(enabled = !isHomeSearchActive) {
+                        viewModel.clearSearchQuery()
+                        isHomeSearchActive = true
                     }
-                } else {
-                    IOSSearchPill(
-                        text = "Qidirish",
-                        onClick = {
-                            viewModel.clearSearchQuery()
-                            isHomeSearchActive = true
+                    .padding(horizontal = 8.dp)
+                    .testTag("search_icon"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = "Qidirish",
+                    tint = PixGramTEXT_DIM,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                if (isHomeSearchActive) {
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = { viewModel.setSearchQuery(it) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .focusRequester(homeSearchFocusRequester)
+                            .testTag("home_search_field"),
+                        textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
+                        singleLine = true,
+                        cursorBrush = SolidColor(PixGramBF),
+                        decorationBox = { innerTextField ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        "Qidiruv",
+                                        color = PixGramTEXT_DIM,
+                                        fontSize = 17.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                                innerTextField()
+                            }
                         }
+                    )
+                } else {
+                    Text(
+                        text = "Qidirish",
+                        color = PixGramTEXT_DIM,
+                        fontSize = 17.sp,
+                        maxLines = 1
                     )
                 }
             }
@@ -4081,24 +4089,11 @@ fun Screen7Chat(viewModel: MainViewModel) {
         }
     }
 
-    // A quiet graphite canvas keeps message bubbles readable and avoids a busy wallpaper.
+    // Use the same shared PixGram chat background as the rest of the app's visual system.
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF090B10), Color(0xFF05070A), Color(0xFF0A0F16))))
-            .drawBehind {
-                val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.28f)
-                val glowRadius = size.maxDimension * 0.78f
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFF193149).copy(alpha = 0.18f), Color.Transparent),
-                        center = glowCenter,
-                        radius = glowRadius
-                    ),
-                    radius = glowRadius,
-                    center = glowCenter
-                )
-            }
+            .chatWallpaper()
             .swipeToBack { viewModel.closeChatThread() }
     ) {
         // CHAT HEADER TOPBAR
@@ -5255,19 +5250,10 @@ fun Screen7Chat(viewModel: MainViewModel) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 5.dp)
-                            .heightIn(min = 58.dp)
-                            .clip(RoundedCornerShape(26.dp))
-                            .background(Brush.verticalGradient(listOf(
-                                Color.White.copy(alpha = 0.075f),
-                                Color(0xFF69717E).copy(alpha = 0.085f),
-                                Color(0xFF11141A).copy(alpha = 0.22f)
-                            )))
-                            .border(0.75.dp, Brush.verticalGradient(listOf(
-                                Color.White.copy(alpha = 0.20f),
-                                Color.White.copy(alpha = 0.035f)
-                            )), RoundedCornerShape(26.dp))
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                            .padding(horizontal = 9.dp)
+                            .heightIn(min = 54.dp)
+                            .iosGlassSurface(shape = RoundedCornerShape(26.dp), elevation = 0.dp)
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (isRecording) {
@@ -5371,7 +5357,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(vertical = 4.dp, horizontal = 4.dp)
+                                .padding(vertical = 1.dp, horizontal = 4.dp)
                         ) {
                             if (attachedImageUris.isNotEmpty()) {
                                 androidx.compose.foundation.lazy.LazyRow(
@@ -8330,38 +8316,40 @@ private fun StickerPickerSheet(
 @Composable
 private fun ChatMessageField(viewModel: MainViewModel) {
     val inputText by viewModel.chatInputText.collectAsState()
-    Box(
+    BasicTextField(
+        value = inputText,
+        onValueChange = { viewModel.setChatInputText(it) },
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 46.dp, max = 112.dp),
-        contentAlignment = Alignment.CenterStart
-    ) {
-        if (inputText.isEmpty()) {
-            Text(
-                text = "Text message",
-                color = Color(0xFFB7B7B7),
-                fontFamily = FontFamily.SansSerif,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Normal,
-                modifier = Modifier.padding(start = 3.dp)
-            )
+            .heightIn(min = 42.dp, max = 96.dp)
+            .testTag("message_input"),
+        textStyle = androidx.compose.ui.text.TextStyle(
+            color = Color.White,
+            fontFamily = FontFamily.SansSerif,
+            fontSize = 16.sp,
+            lineHeight = 22.sp
+        ),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(PixGramBF),
+        maxLines = 4,
+        decorationBox = { innerTextField ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 42.dp, max = 96.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (inputText.isEmpty()) {
+                    Text(
+                        text = "Text message",
+                        color = Color(0xFFB7B7B7),
+                        fontFamily = FontFamily.SansSerif,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Normal,
+                        maxLines = 1
+                    )
+                }
+                innerTextField()
+            }
         }
-        BasicTextField(
-            value = inputText,
-            onValueChange = { viewModel.setChatInputText(it) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 46.dp, max = 112.dp)
-                .padding(vertical = 9.dp)
-                .testTag("message_input"),
-            textStyle = androidx.compose.ui.text.TextStyle(
-                color = Color.White,
-                fontFamily = FontFamily.SansSerif,
-                fontSize = 16.sp,
-                lineHeight = 22.sp
-            ),
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(PixGramBF),
-            maxLines = 4
-        )
-    }
+    )
 }
