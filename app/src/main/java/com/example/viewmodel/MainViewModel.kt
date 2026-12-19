@@ -1951,6 +1951,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@forEach
             }
 
+            // A locally blocked sender must not leak new content into the conversation, unread
+            // count, notifications, or local message storage. Blocking is enforced at receive time.
+            if (msg.from != myPhone && sessionManager.isBlocked(msg.from)) {
+                return@forEach
+            }
+
             val openPartner = _activeChatPartner.value?.phone
 
             // Preserve explicit sticker type before the Base64 heuristics for older image/voice
