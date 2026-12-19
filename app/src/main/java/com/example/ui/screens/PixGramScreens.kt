@@ -2642,6 +2642,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 viewModel = viewModel,
                 searchMorph = searchMorph,
                 inlineMode = true,
+                modifier = Modifier.weight(1f),
                 onInlineResultSelected = { profile ->
                     isHomeSearchActive = false
                     homeKeyboardController?.hide()
@@ -3272,7 +3273,8 @@ fun Screen6Search(
     viewModel: MainViewModel,
     searchMorph: SearchMorphState,
     inlineMode: Boolean = false,
-    onInlineResultSelected: ((ProfileObj) -> Unit)? = null
+    onInlineResultSelected: ((ProfileObj) -> Unit)? = null,
+    modifier: Modifier = Modifier
 ) {
     val query by viewModel.searchQuery.collectAsState()
     val results by viewModel.searchResults.collectAsState()
@@ -3290,7 +3292,7 @@ fun Screen6Search(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(PixGramBG)
     ) {
@@ -8341,10 +8343,13 @@ private fun ChatMessageField(viewModel: MainViewModel) {
                 if (inputText.isEmpty()) {
                     Text(
                         text = "Text message",
-                        color = Color(0xFFB7B7B7),
-                        fontFamily = FontFamily.SansSerif,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Normal,
+                        style = TextStyle(
+                            color = Color(0xFFB7B7B7),
+                            fontFamily = FontFamily.SansSerif,
+                            fontSize = 16.sp,
+                            lineHeight = 22.sp,
+                            fontWeight = FontWeight.Normal
+                        ),
                         maxLines = 1
                     )
                 }
