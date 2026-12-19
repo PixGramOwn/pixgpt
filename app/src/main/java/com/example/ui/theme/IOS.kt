@@ -441,28 +441,14 @@ fun IOSStackScreen(
 fun Modifier.chatWallpaper(): Modifier = this.drawBehind {
     drawRect(
         brush = Brush.verticalGradient(
-            listOf(Color(0xFF070707), Color(0xFF09090D), Color(0xFF0B090F))
+            listOf(Color(0xFF171717), Color(0xFF1F1F1F), Color(0xFF191919))
         )
     )
     val base = minOf(size.width, size.height)
     drawRect(
         brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF0A84FF).copy(alpha = 0.14f), Color.Transparent),
-            center = Offset(size.width * 0.92f, size.height * 0.10f),
-            radius = base * 1.0f
-        )
-    )
-    drawRect(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF8B5CF6).copy(alpha = 0.12f), Color.Transparent),
-            center = Offset(size.width * 0.04f, size.height * 0.52f),
-            radius = base * 1.05f
-        )
-    )
-    drawRect(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF2DD4BF).copy(alpha = 0.07f), Color.Transparent),
-            center = Offset(size.width * 0.85f, size.height * 0.96f),
+            colors = listOf(Color.White.copy(alpha = 0.025f), Color.Transparent),
+            center = Offset(size.width * 0.5f, size.height * 0.02f),
             radius = base * 0.9f
         )
     )
