@@ -4206,7 +4206,9 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         DropdownMenu(
                             expanded = optionsMenuExpanded,
                             onDismissRequest = { optionsMenuExpanded = false },
-                            modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
+                            containerColor = Color(0xE61F1F1F),
+                            shadowElevation = 0.dp,
+                            modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Shikoyat qilish", color = Color.White) },
@@ -4510,7 +4512,9 @@ fun Screen7Chat(viewModel: MainViewModel) {
                     DropdownMenu(
                         expanded = contextMenuForItemId == item.id,
                         onDismissRequest = { contextMenuForItemId = null },
-                        modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
+                        containerColor = Color(0xE61F1F1F),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
                     ) {
                         val representativeMsg = when (item) {
                             is ChatItem.SingleMessage -> item.msg
@@ -5254,6 +5258,8 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             .fillMaxWidth()
                             .padding(horizontal = 9.dp)
                             .heightIn(min = 54.dp)
+                            .shadow(5.dp, RoundedCornerShape(26.dp), clip = false, ambientColor = Color.Black.copy(alpha = 0.28f), spotColor = Color.Black.copy(alpha = 0.34f))
+                            .background(Color(0xFF1F1F1F), RoundedCornerShape(26.dp))
                             .iosGlassSurface(shape = RoundedCornerShape(26.dp), elevation = 0.dp)
                             .padding(horizontal = 6.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -5263,7 +5269,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp, max = 48.dp)
                                     .background(Color.White.copy(alpha = 0.045f), RoundedCornerShape(22.dp))
                                     .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -5555,7 +5561,9 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                     DropdownMenu(
                                         expanded = showAttachMenu,
                                         onDismissRequest = { showAttachMenu = false },
-                                        modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
+                                        containerColor = Color(0xE61F1F1F),
+                                        shadowElevation = 0.dp,
+                                        modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text("Surat & Video") },
@@ -5962,7 +5970,9 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         DropdownMenu(
                             expanded = showVideoSettingsMenu,
                             onDismissRequest = { showVideoSettingsMenu = false },
-                            modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
+                            containerColor = Color(0xE61F1F1F),
+                            shadowElevation = 0.dp,
+                            modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Galereyaga saqlash") },
@@ -6005,7 +6015,9 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         DropdownMenu(
                             expanded = showSpeedMenu,
                             onDismissRequest = { showSpeedMenu = false },
-                            modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
+                            containerColor = Color(0xE61F1F1F),
+                            shadowElevation = 0.dp,
+                            modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
                         ) {
                             listOf(0.25f, 0.5f, 1f, 1.5f, 2f).forEach { speed ->
                                 DropdownMenuItem(
@@ -7150,7 +7162,9 @@ fun ScreenLinkedDevices(viewModel: MainViewModel) {
                     androidx.compose.material3.DropdownMenu(
                         expanded = showShareMenu,
                         onDismissRequest = { showShareMenu = false },
-                        modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
+                        containerColor = Color(0xE61F1F1F),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
                     ) {
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text("Chatlarni ulashish") },
