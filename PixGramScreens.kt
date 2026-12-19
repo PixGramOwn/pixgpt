@@ -4660,7 +4660,13 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
-                                .iosGlassCapsule(chatHazeState, RoundedCornerShape(24.dp))
+                                .clip(RoundedCornerShape(24.dp))
+                                .hazeChild(state = chatHazeState, style = IOSGlassStyle)
+                                .border(
+                                    width = 0.7.dp,
+                                    color = Color.White.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(24.dp)
+                                )
                                 .padding(vertical = 4.dp, horizontal = 4.dp),
                             verticalArrangement = Arrangement.Center
                         ) {
