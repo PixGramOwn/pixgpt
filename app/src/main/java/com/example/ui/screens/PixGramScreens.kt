@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
@@ -829,6 +830,10 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
     val searchMorph = remember { SearchMorphState() }
     val screenStack by viewModel.screenStack.collectAsState()
     val activeScreen = screenStack.lastOrNull() ?: AppScreen.LANGUAGE
+
+    BackHandler(enabled = screenStack.size > 1) {
+        viewModel.popScreen()
+    }
 
     LaunchedEffect(activeScreen, searchMorph.requestId, searchMorph.targetBounds) {
         if (activeScreen != AppScreen.SEARCH) {
@@ -2358,6 +2363,22 @@ fun Screen4Profile(viewModel: MainViewModel) {
                 } else {
                     PixGramAvatarFallback(name, Modifier.fillMaxSize())
                 }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.White.copy(alpha = 0.035f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .padding(bottom = 5.dp)
+                            .iosClearGlassSurface(shape = RoundedCornerShape(10.dp), elevation = 0.dp)
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    ) {
+                        Text("Rasm", color = Color.White.copy(alpha = 0.92f), fontSize = 10.sp)
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(28.dp))
@@ -2509,6 +2530,12 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
     val homeSearchFocusRequester = remember { FocusRequester() }
     val homeKeyboardController = LocalSoftwareKeyboardController.current
 
+    BackHandler(enabled = isHomeSearchActive) {
+        isHomeSearchActive = false
+        viewModel.clearSearchQuery()
+        homeKeyboardController?.hide()
+    }
+
     LaunchedEffect(isHomeSearchActive) {
         if (isHomeSearchActive) {
             delay(140)
@@ -2519,7 +2546,15 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = (if (isHomeSearchActive) {
+            Modifier.fillMaxSize().swipeToBack {
+                isHomeSearchActive = false
+                viewModel.clearSearchQuery()
+                homeKeyboardController?.hide()
+            }
+        } else Modifier.fillMaxSize())
+    ) {
         Column(modifier = Modifier.fillMaxSize().background(PixGramBG)) {
             // iOS large-title header. Title on the left; my avatar on the right keeps ALL the old
             // gestures (tap = settings, double-tap = switch account, long-press = account sheet).
@@ -2586,7 +2621,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .height(36.dp)
-                    .iosGlassSurface(shape = RoundedCornerShape(10.dp), elevation = 1.dp)
+                    .iosClearGlassSurface(shape = RoundedCornerShape(10.dp), elevation = 1.dp)
                     .clickable(enabled = !isHomeSearchActive) {
                         viewModel.clearSearchQuery()
                         isHomeSearchActive = true
@@ -3312,10 +3347,18 @@ fun Screen6Search(
         }
     }
 
+    BackHandler(enabled = !inlineMode) {
+        keyboardController?.hide()
+        viewModel.popScreen()
+    }
+
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(PixGramBG)
+        modifier = (if (!inlineMode) {
+            modifier.fillMaxSize().background(PixGramBG).swipeToBack {
+                keyboardController?.hide()
+                viewModel.popScreen()
+            }
+        } else modifier.fillMaxSize().background(PixGramBG))
     ) {
         if (!inlineMode) {
         // A separate material layer drops from above while the search capsule travels to its slot.
@@ -3358,7 +3401,7 @@ fun Screen6Search(
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .iosGlassSurface(shape = RoundedCornerShape(21.dp), elevation = 0.dp)
+                                .iosClearGlassSurface(shape = RoundedCornerShape(21.dp), elevation = 0.dp)
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -4416,16 +4459,16 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = PixGramCARD.copy(alpha = 0.8f)),
-                            shape = RoundedCornerShape(12.dp)
+                        Box(
+                            modifier = Modifier
+                                .iosClearGlassSurface(shape = RoundedCornerShape(12.dp), elevation = 0.dp)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = getReadableDateSeparator(separatorMsg.ts),
-                                color = PixGramTEXT_DIM,
+                                color = Color.White.copy(alpha = 0.78f),
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -6521,15 +6564,22 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.22f)),
+                            .background(Color.White.copy(alpha = 0.035f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.24f), CircleShape),
                         contentAlignment = Alignment.BottomCenter
                     ) {
-                        Text(
-                            text = "O'zg.",
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(bottom = 6.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .padding(bottom = 5.dp)
+                                .iosClearGlassSurface(shape = RoundedCornerShape(10.dp), elevation = 0.dp)
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "O'zg.",
+                                color = Color.White.copy(alpha = 0.94f),
+                                fontSize = 10.sp
+                            )
+                        }
                     }
                 }
             }
