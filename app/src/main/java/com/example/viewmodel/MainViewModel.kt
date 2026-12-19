@@ -442,6 +442,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isSearchLoading.value = false
     }
 
+    // Used by the inline Home search so it can open/close without pushing a separate screen.
+    // Search history is intentionally preserved.
+    fun clearSearchQuery() {
+        resetSearchState()
+    }
+
     fun selectLanguage(lang: String) {
         _selectedLanguage.value = lang
         sessionManager.saveLanguage(lang)
@@ -809,11 +815,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _isNetworkLoading.value = false
                 if (response.isSuccessful && response.body() != null) {
                     val prof = response.body()!!.profile
+                    val returnedAvatar = prof.avatar.orEmpty()
+                    // Some server versions echo the 1x1 transparent placeholder used for
+                    // accounts created without a photo. Never persist that as a real avatar:
+                    // the UI must fall back to the name initial on #B1B1B1 instead.
+                    val savedAvatar = when {
+                        rawAvatar.isNotBlank() && returnedAvatar.isBlank() -> rawAvatar
+                        rawAvatar.isNotBlank() && returnedAvatar == "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" -> rawAvatar
+                        returnedAvatar.isNotBlank() && returnedAvatar != "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" -> returnedAvatar
+                        else -> rawAvatar
+                    }
                     sessionManager.saveSession(
                         phone = prof.phone,
                         name = prof.name,
                         username = prof.username,
-                        avatar = prof.avatar ?: ""
+                        avatar = savedAvatar
                     )
                     updateMyLocalProfileInfo()
                     _screenStack.value = listOf(AppScreen.HOME)
@@ -1583,7 +1599,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun clickSearchResult(profile: ProfileObj) {
+    fun clickSearchResult(profile: ProfileObj, closeSearchScreen: Boolean = true) {
         // Add to history
         val currentHist = _searchHistory.value.toMutableList()
         currentHist.removeAll { it.phone == profile.phone }
@@ -1602,11 +1618,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             online = false,
             lastMsgTimestamp = 0L
         )
-        // Transition to active chat
-        popScreen() // remove search screen
+        // The full-screen search removes its own stack entry; the Home inline search does not.
+        if (closeSearchScreen) popScreen()
         openChatThread(partner)
-        _searchQuery.value = ""
-        _searchResults.value = emptyList()
+        resetSearchState()
     }
 
     private suspend fun processOfflineQueue() {
