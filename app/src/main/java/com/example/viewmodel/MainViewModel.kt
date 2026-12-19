@@ -1912,6 +1912,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         messages.forEach { msg ->
             val chatPartner = msg.from
 
+            // A locally blocked sender must not populate the inbox, chat history, unread count,
+            // or notifications. Apply this before handling normal messages and sync events.
+            if (chatPartner != myPhone && sessionManager.isBlocked(chatPartner)) {
+                return@forEach
+            }
+
             // Sync events (edit/delete/delete_chat) ride the normal message channel but are never
             // meant to show up as their own bubble — apply the effect locally and move on.
             if (msg.type == "edit" || msg.type == "delete" || msg.type == "delete_chat") {
