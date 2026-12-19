@@ -268,8 +268,8 @@ object Lang {
                 "enter_code" to "KODNI KIRITING",
                 "otp_desc" to "SMS kodni kiriting",
                 "profile_title" to "PROFIL SOZLAMASI",
-                "profile_name" to "ISIM KIRITING",
-                "profile_username" to "USERANAME @",
+                "profile_name" to "Ism",
+                "profile_username" to "Username",
                 "profile_save" to "SAQLASH",
                 "search_placeholder" to "Qidiruv...",
                 "no_chats" to "HOZIRDA HECH QANDAY\nCHATGA EGA EMASSIZ",
@@ -294,8 +294,8 @@ object Lang {
                 "enter_code" to "ENTER OTP",
                 "otp_desc" to "Enter the SMS Code",
                 "profile_title" to "PROFILE SETTINGS",
-                "profile_name" to "ENTER NAME",
-                "profile_username" to "USERNAME @",
+                "profile_name" to "Name",
+                "profile_username" to "Username",
                 "profile_save" to "SAVE",
                 "search_placeholder" to "Search...",
                 "no_chats" to "YOU HAVE NO CHATS CURRENTLY",
@@ -320,8 +320,8 @@ object Lang {
                 "enter_code" to "ВВЕДИТЕ СМС-КОД",
                 "otp_desc" to "Введите СМС код",
                 "profile_title" to "НАСТРОЙКА ПРОФИЛЯ",
-                "profile_name" to "ВВЕДИТЕ ИМЯ",
-                "profile_username" to "ЮЗЕРНЕЙМ @",
+                "profile_name" to "Имя",
+                "profile_username" to "Имя пользователя",
                 "profile_save" to "СОХРАНИТЬ",
                 "search_placeholder" to "Поиск...",
                 "no_chats" to "У ВАС НЕТ ЧАТОВ",
@@ -1448,7 +1448,8 @@ fun rememberDecodedImage(base64Str: String?): androidx.compose.ui.graphics.Image
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             imageDecodeSemaphore.withPermit {
             try {
-                val decoded = Base64.decode(base64Str, Base64.DEFAULT)
+                val imagePayload = base64Str.substringAfter("base64,", base64Str)
+                val decoded = Base64.decode(imagePayload, Base64.DEFAULT)
                 
                 // Decode bounds first to get original size
                 val options = BitmapFactory.Options().apply {
@@ -1476,7 +1477,8 @@ fun rememberDecodedImage(base64Str: String?): androidx.compose.ui.graphics.Image
                 options.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
                 
                 val bmp = BitmapFactory.decodeByteArray(decoded, 0, decoded.size, options)
-                val imgBmp = bmp?.asImageBitmap()
+                // 1x1 transparent PNG is the server's no-photo sentinel, not an actual avatar.
+                val imgBmp = bmp?.takeIf { it.width > 1 && it.height > 1 }?.asImageBitmap()
                 if (imgBmp != null) {
                     synchronized(decodedImageCache) {
                         decodedImageCache.put(base64Str, imgBmp)
@@ -2501,6 +2503,20 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
     val partners by viewModel.chatPartners.collectAsState()
     var currentTab by remember { mutableStateOf("chats") } // "chats", "groups", "news", "settings"
     var showAccountSheet by remember { mutableStateOf(false) }
+    var isHomeSearchActive by remember { mutableStateOf(false) }
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val homeSearchFocusRequester = remember { FocusRequester() }
+    val homeKeyboardController = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(isHomeSearchActive) {
+        if (isHomeSearchActive) {
+            delay(140)
+            homeSearchFocusRequester.requestFocus()
+            homeKeyboardController?.show()
+        } else {
+            homeKeyboardController?.hide()
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().background(PixGramBG)) {
@@ -2516,7 +2532,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = when (currentTab) {
+                    text = if (isHomeSearchActive) "Qidiruv" else when (currentTab) {
                         "groups" -> "Guruhlar"
                         "news" -> "Yangiliklar"
                         else -> "Chatlar"
@@ -2566,21 +2582,65 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
             }
             Box(
                 modifier = Modifier
+                    .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .onGloballyPositioned { searchMorph.sourceBounds = it.boundsInRoot() }
-                    .graphicsLayer {
-                        alpha = if (searchMorph.isActive && searchMorph.targetBounds != null) 0f else 1f
-                    }
                     .testTag("search_icon")
             ) {
-                IOSSearchPill(
-                    text = "Qidirish",
-                    onClick = {
-                        viewModel.pushScreen(AppScreen.SEARCH)
+                if (isHomeSearchActive) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .iosGlassSurface(shape = RoundedCornerShape(22.dp), elevation = 0.dp)
+                            .padding(start = 13.dp, end = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.Search, contentDescription = "Qidiruv", tint = PixGramTEXT_DIM, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(9.dp))
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                            if (searchQuery.isEmpty()) Text("Qidiruv", color = PixGramTEXT_DIM, fontSize = 15.sp)
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = { viewModel.setSearchQuery(it) },
+                                modifier = Modifier.fillMaxWidth().focusRequester(homeSearchFocusRequester).testTag("home_search_field"),
+                                textStyle = TextStyle(color = Color.White, fontSize = 15.sp),
+                                singleLine = true,
+                                cursorBrush = SolidColor(PixGramBF)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                isHomeSearchActive = false
+                                viewModel.clearSearchQuery()
+                            },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "Qidiruvni yopish", tint = PixGramTEXT_DIM, modifier = Modifier.size(18.dp))
+                        }
                     }
-                )
+                } else {
+                    IOSSearchPill(
+                        text = "Qidirish",
+                        onClick = {
+                            viewModel.clearSearchQuery()
+                            isHomeSearchActive = true
+                        }
+                    )
+                }
             }
 
+        if (isHomeSearchActive) {
+            Screen6Search(
+                viewModel = viewModel,
+                searchMorph = searchMorph,
+                inlineMode = true,
+                onInlineResultSelected = { profile ->
+                    isHomeSearchActive = false
+                    homeKeyboardController?.hide()
+                    viewModel.clickSearchResult(profile, closeSearchScreen = false)
+                }
+            )
+        } else {
         Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
             // MAIN RIGHT PANEL WITH TRANSITION ANIMATIONS (Issue #3 solved!)
             AnimatedContent(
@@ -2742,6 +2802,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 }
             }
         }
+        }
 
     }
 
@@ -2759,7 +2820,13 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
             modifier = Modifier.align(Alignment.BottomCenter),
             tabs = tabItems,
             selectedId = currentTab,
-            onSelect = { id -> currentTab = id }
+            onSelect = { id ->
+                if (isHomeSearchActive) {
+                    isHomeSearchActive = false
+                    viewModel.clearSearchQuery()
+                }
+                currentTab = id
+            }
         )
 
         // Custom Animated Bottom Sheet Overlay
@@ -3193,7 +3260,12 @@ fun ChatRowItem(partner: ChatPartnerEntity, onClick: () -> Unit) {
 // SCREEN 6 — SEARCH USERS OVERLAY
 // ────────────────────────────────────────────────────────
 @Composable
-fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
+fun Screen6Search(
+    viewModel: MainViewModel,
+    searchMorph: SearchMorphState,
+    inlineMode: Boolean = false,
+    onInlineResultSelected: ((ProfileObj) -> Unit)? = null
+) {
     val query by viewModel.searchQuery.collectAsState()
     val results by viewModel.searchResults.collectAsState()
     val history by viewModel.searchHistory.collectAsState()
@@ -3202,9 +3274,11 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
     val searchFieldFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) {
-        delay(220)
-        searchFieldFocusRequester.requestFocus()
-        keyboardController?.show()
+        if (!inlineMode) {
+            delay(220)
+            searchFieldFocusRequester.requestFocus()
+            keyboardController?.show()
+        }
     }
 
     Column(
@@ -3212,6 +3286,7 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
             .fillMaxSize()
             .background(PixGramBG)
     ) {
+        if (!inlineMode) {
         // A separate material layer drops from above while the search capsule travels to its slot.
         Box(
             modifier = Modifier
@@ -3278,10 +3353,15 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
             }
         }
 
+        }
+
         // Search body results
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (query.trim().isEmpty() && history.isNotEmpty()) {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = if (inlineMode) PaddingValues(bottom = 92.dp) else PaddingValues(0.dp)
+                    ) {
                     item {
                         Text(
                             text = "Oxirgi qidiruv",
@@ -3292,7 +3372,8 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                     }
                     items(history, key = { it.phone }) { histItem ->
                         SearchRowItem(histItem) {
-                            viewModel.clickSearchResult(histItem)
+                            if (inlineMode) onInlineResultSelected?.invoke(histItem)
+                            else viewModel.clickSearchResult(histItem)
                         }
                     }
                 }
@@ -3321,7 +3402,10 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                         }
                     }
                 } else {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = if (inlineMode) PaddingValues(bottom = 92.dp) else PaddingValues(0.dp)
+                    ) {
                         item {
                             Text(
                                 text = "Qidiruv natijalari",
@@ -3332,8 +3416,9 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                         }
                         items(results, key = { it.phone }) { resItem ->
                             SearchRowItem(resItem) {
-                                viewModel.clickSearchResult(resItem)
-                            }
+                            if (inlineMode) onInlineResultSelected?.invoke(resItem)
+                            else viewModel.clickSearchResult(resItem)
+                        }
                         }
                     }
                 }
@@ -3911,9 +3996,9 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
-                    .iosGlassSurface(shape = RoundedCornerShape(24.dp), elevation = 3.dp),
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+                colors = CardDefaults.cardColors(containerColor = PixGramCARD)
             ) {
                 Column(
                     modifier = Modifier
@@ -3996,15 +4081,25 @@ fun Screen7Chat(viewModel: MainViewModel) {
         }
     }
 
-    // Dedicated near-black chat background (per request) — kept local to this screen rather than
-    // changing the shared PixGramBG constant, which every other screen also relies on.
-    val chatBackgroundColor = PixGramBG
-    val chatWallpaperPainter = painterResource(id = R.drawable.pixgram_chat_wallpaper)
-
-    Column(modifier = Modifier
-        .fillMaxSize()
-        .paint(chatWallpaperPainter, contentScale = ContentScale.Crop)
-        .swipeToBack { viewModel.closeChatThread() }
+    // A quiet graphite canvas keeps message bubbles readable and avoids a busy wallpaper.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF090B10), Color(0xFF05070A), Color(0xFF0A0F16))))
+            .drawBehind {
+                val glowCenter = androidx.compose.ui.geometry.Offset(size.width * 0.84f, size.height * 0.28f)
+                val glowRadius = size.maxDimension * 0.78f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFF193149).copy(alpha = 0.18f), Color.Transparent),
+                        center = glowCenter,
+                        radius = glowRadius
+                    ),
+                    radius = glowRadius,
+                    center = glowCenter
+                )
+            }
+            .swipeToBack { viewModel.closeChatThread() }
     ) {
         // CHAT HEADER TOPBAR
         if (isSelectionMode) {
@@ -4245,11 +4340,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
         }
         HorizontalDivider(color = IOSSeparator, thickness = 0.5.dp)
 
-        // CHAT BUBBLES LIST
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        // CHAT BUBBLES LIST — full viewport behind the composer.
         LazyColumn(
             state = lazyListState,
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            contentPadding = PaddingValues(bottom = 10.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
             flingBehavior = rememberDampenedFlingBehavior()
         ) {
@@ -5055,6 +5151,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
             }
         }
 
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .imePadding()
+        ) {
         // CHAT BOTTOM BAR AND VOICE CONTROLS
         if (partner?.name == "Delete Account" || partner?.username.isNullOrEmpty()) {
             Column(
@@ -5777,6 +5879,8 @@ fun Screen7Chat(viewModel: MainViewModel) {
                     }
                 }
         }
+        }
+        }
 
         // IN-APP VIDEO PLAYER — plays downloaded videos inside PixGram (never hands off to an
         // external app), with play/pause, a seek bar, and a speed menu (0.25x/0.5x/1x/1.5x/2x).
@@ -6372,10 +6476,10 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
             // Inputs card
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                modifier = Modifier.fillMaxWidth().iosGlassSurface(
-                    shape = RoundedCornerShape(18.dp),
-                    elevation = 2.dp
-                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF171B22).copy(alpha = 0.90f), RoundedCornerShape(18.dp))
+                    .border(0.9.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)),
                 shape = RoundedCornerShape(18.dp)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -6396,8 +6500,6 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                         cursorBrush = SolidColor(PixGramBADGE),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.055f))
                             .padding(horizontal = 10.dp, vertical = 11.dp)
                             .testTag("settings_name_input")
                     )
@@ -6421,8 +6523,6 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                         cursorBrush = SolidColor(PixGramBADGE),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.055f))
                             .padding(horizontal = 10.dp, vertical = 11.dp)
                             .testTag("settings_username_input")
                     )
@@ -6446,8 +6546,6 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                         cursorBrush = SolidColor(PixGramBADGE),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Color.White.copy(alpha = 0.055f))
                             .padding(horizontal = 10.dp, vertical = 11.dp)
                             .testTag("settings_bio_input")
                     )
