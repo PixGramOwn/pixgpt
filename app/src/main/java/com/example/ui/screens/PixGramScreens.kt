@@ -4209,9 +4209,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         DropdownMenu(
                             expanded = optionsMenuExpanded,
                             onDismissRequest = { optionsMenuExpanded = false },
-                            containerColor = Color(0xE61F1F1F),
+                            containerColor = Color.Transparent,
+                            tonalElevation = 0.dp,
                             shadowElevation = 0.dp,
-                            modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
+                            modifier = Modifier
+                                .background(Color(0xD91F1F1F), RoundedCornerShape(18.dp))
+                                .iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Shikoyat qilish", color = Color.White) },
@@ -5204,6 +5207,18 @@ fun Screen7Chat(viewModel: MainViewModel) {
                     Text("Blokdan chiqarish", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                 }
             }
+        } else if (isBlockedNow) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 34.dp, vertical = 8.dp)
+                    .iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 1.dp)
+                    .clickable { viewModel.toggleBlockCurrentPartner() }
+                    .padding(horizontal = 18.dp, vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Blokdan chiqarish", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
         } else {
             Column(modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(horizontal = 8.dp, vertical = 4.dp)) {
                     if (editingMessage != null) {
@@ -5281,10 +5296,10 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 9.dp)
-                            .heightIn(min = 54.dp)
-                            .shadow(5.dp, RoundedCornerShape(26.dp), clip = false, ambientColor = Color.Black.copy(alpha = 0.28f), spotColor = Color.Black.copy(alpha = 0.34f))
+                            .heightIn(min = 56.dp)
                             .background(Color(0xFF1F1F1F), RoundedCornerShape(26.dp))
                             .iosGlassSurface(shape = RoundedCornerShape(26.dp), elevation = 0.dp)
+                            .shadow(6.dp, RoundedCornerShape(26.dp), clip = false, ambientColor = Color.Black.copy(alpha = 0.32f), spotColor = Color.Black.copy(alpha = 0.38f))
                             .padding(horizontal = 6.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
