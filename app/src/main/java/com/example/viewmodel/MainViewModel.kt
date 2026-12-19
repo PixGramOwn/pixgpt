@@ -1193,7 +1193,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val localAccounts = sessionManager.getActiveAccounts()
             val isPartnerLocal = localAccounts.contains(cleanPartnerPhone)
 
-            if (isPartnerLocal) {
+            if (isPartnerLocal && cleanPartnerPhone != myPhone.replace("+", "").trim()) {
                 // CRITICAL: must get its own id. MessageEntity.id is the sole @PrimaryKey and
                 // insertMessage() uses OnConflictStrategy.REPLACE — reusing localMsg's id here
                 // (as this used to do) meant this second insert silently REPLACED the sender's own
@@ -1479,7 +1479,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val localAccounts = sessionManager.getActiveAccounts()
                 val isPartnerLocal = localAccounts.contains(cleanPartnerPhone)
 
-                if (isPartnerLocal) {
+                if (isPartnerLocal && cleanPartnerPhone != myPhone.replace("+", "").trim()) {
                     // See the text-message send path for why this MUST get a fresh id.
                     val partnerLocalMsg = imageMsg.copy(
                         id = UUID.randomUUID().toString(),
@@ -2303,7 +2303,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val localAccounts = sessionManager.getActiveAccounts()
             val isPartnerLocal = localAccounts.contains(cleanPartnerPhone)
 
-            if (isPartnerLocal) {
+            if (isPartnerLocal && cleanPartnerPhone != myPhone.replace("+", "").trim()) {
                 // See the text-message send path for why this MUST get a fresh id.
                 val partnerLocalMsg = voiceMsg.copy(
                     id = UUID.randomUUID().toString(),
