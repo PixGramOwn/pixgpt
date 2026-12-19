@@ -241,6 +241,16 @@ val IOSGlassStyle = HazeStyle(
     fallbackTint = HazeTint(Color(0xFF0E0E10).copy(alpha = 0.92f))
 )
 
+// Composer glass is intentionally clear: only the backdrop blur and a faint rim remain.
+// The ambient shadow is drawn separately behind the composer, never inside its surface.
+val IOSComposerGlassStyle = HazeStyle(
+    backgroundColor = Color.Transparent,
+    tint = HazeTint(Color.Transparent),
+    blurRadius = 18.dp,
+    noiseFactor = 0f,
+    fallbackTint = HazeTint(Color.Transparent)
+)
+
 /**
  * The "acrylic capsule": glass + a faint top sheen + a 0.8dp light rim that is brightest on the top-left
  * edge. Used for every floating pill (tab bar, search fields, composer field). With a null [state]
