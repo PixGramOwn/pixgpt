@@ -5186,27 +5186,6 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         Text("Chatni o'chirish", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
-        } else if (isBlocked) {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = 220.dp)
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .iosGlassSurface(shape = RoundedCornerShape(24.dp), elevation = 2.dp)
-                        .clickable { viewModel.toggleBlockCurrentPartner() }
-                        .padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(Icons.Default.LockOpen, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Blokdan chiqarish", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                }
-            }
         } else if (isBlockedNow) {
             Box(
                 modifier = Modifier
