@@ -5252,6 +5252,23 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 .fillMaxWidth()
                 .imePadding()
         ) {
+        // Soft fade is painted BEHIND the composer. Keep the composer itself clear.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(104.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Transparent,
+                            0.48f to Color.Black.copy(alpha = 0.055f),
+                            1.0f to Color.Black.copy(alpha = 0.20f)
+                        )
+                    )
+                )
+        )
+
         // CHAT BOTTOM BAR AND VOICE CONTROLS
         if (partner?.name == "Delete Account" || partner?.username.isNullOrEmpty()) {
             Column(
@@ -5364,7 +5381,15 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             .fillMaxWidth()
                             .padding(horizontal = 9.dp)
                             .heightIn(min = 56.dp)
-                            .iosClearGlassSurface(shape = RoundedCornerShape(26.dp), elevation = 0.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(Color.White.copy(alpha = 0.018f), RoundedCornerShape(26.dp))
+                            .border(
+                                width = 0.7.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.035f))
+                                ),
+                                shape = RoundedCornerShape(26.dp)
+                            )
                             .padding(horizontal = 6.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
