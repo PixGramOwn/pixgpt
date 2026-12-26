@@ -3999,26 +3999,16 @@ fun Screen7Chat(viewModel: MainViewModel) {
         items
     }
 
-    // Keep the reader's position stable. A new message only follows the bottom when the
-    // reader was already there; messages arriving while they browse history never pull the list.
+    // Follow new messages only when the reader was already at the bottom.
+    // The new bubble entrance and the list movement are coordinated by the same item ID.
     var wasAtChatBottom by remember { mutableStateOf(true) }
+    var enteringChatItemId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(lazyListState) {
         snapshotFlow {
             val info = lazyListState.layoutInfo
             info.totalItemsCount > 0 &&
                 info.visibleItemsInfo.lastOrNull()?.index == info.totalItemsCount - 1
         }.collect { wasAtChatBottom = it }
-    }
-    var previousChatItemCount by remember { mutableIntStateOf(0) }
-    LaunchedEffect(chatItems.size) {
-        val newCount = chatItems.size
-        if (previousChatItemCount > 0 && newCount > previousChatItemCount && wasAtChatBottom) {
-            lazyListState.animateScrollToItem(
-                index = newCount - 1,
-                scrollOffset = 0
-            )
-        }
-        previousChatItemCount = newCount
     }
 
     var showPartnerProfileDialog by remember { mutableStateOf(false) }
@@ -4040,7 +4030,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
     var isInitialScrollDone by remember { mutableStateOf(false) }
     var lastKnownLastItemId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(chatItems.size) {
+    LaunchedEffect(chatItems.lastOrNull()?.id) {
         if (chatItems.isNotEmpty()) {
             val newLastId = chatItems.last().id
             if (!isInitialScrollDone) {
@@ -4050,12 +4040,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 isInitialScrollDone = true
                 lastKnownLastItemId = newLastId
             } else if (newLastId != lastKnownLastItemId) {
-                // The last item actually changed -> a new message was sent/received at the bottom,
-                // so it's correct to scroll down to it. If chatItems.size changed but the last item
-                // is the same, older history was just prepended by loadOlderMessages() while the
-                // user was scrolling up to read it — don't yank their scroll position back down.
-                lazyListState.animateScrollToItem(chatItems.size - 1)
+                val shouldFollow = wasAtChatBottom
                 lastKnownLastItemId = newLastId
+                enteringChatItemId = newLastId
+                if (shouldFollow) {
+                    lazyListState.animateScrollToItem(chatItems.size - 1)
+                }
             }
         }
     }
@@ -4187,8 +4177,19 @@ fun Screen7Chat(viewModel: MainViewModel) {
         // CHAT HEADER TOPBAR
         if (isSelectionMode) {
             Surface(
-                modifier = Modifier.fillMaxWidth().height(56.dp).iosGlassSurface(shape = RoundedCornerShape(0.dp), elevation = 0.dp),
-                color = Color.Transparent,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .background(Color(0xFF0A0A0A))
+                    .drawBehind {
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.075f),
+                            start = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
+                            end = androidx.compose.ui.geometry.Offset(size.width, size.height - 1.dp.toPx()),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    },
+                color = Color(0xFF0A0A0A),
                 tonalElevation = 0.dp
             ) {
                 Row(
@@ -4220,8 +4221,19 @@ fun Screen7Chat(viewModel: MainViewModel) {
             }
         } else {
         Surface(
-            modifier = Modifier.fillMaxWidth().height(56.dp).iosGlassSurface(shape = RoundedCornerShape(0.dp), elevation = 0.dp),
-                color = Color.Transparent,
+            modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .background(Color(0xFF0A0A0A))
+                    .drawBehind {
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.075f),
+                            start = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
+                            end = androidx.compose.ui.geometry.Offset(size.width, size.height - 1.dp.toPx()),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    },
+                color = Color(0xFF0A0A0A),
                 tonalElevation = 0.dp
         ) {
             Row(
@@ -4490,11 +4502,21 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         getReadableDateSeparator(nextItem.ts) != getReadableDateSeparator(item.ts)
                 }
 
-                // Note: a per-item entrance animation (fade+scale via LaunchedEffect) used to live here.
-                // LazyColumn disposes and recreates offscreen item composables, so that animation was
-                // re-triggering every single time a bubble scrolled back into view — running extra
-                // Animatable coroutines on every frame of a scroll gesture and causing the chat list
-                // to stutter/freeze while scrolling. It's removed; bubbles now render immediately.
+                // Animate only the newly appended message, never recycled history rows.
+                // A restrained rise + fade + scale gives the optimistic sent bubble a soft arrival.
+                val isEnteringItem = enteringChatItemId == item.id
+                val bubbleEntrance = remember(item.id, isEnteringItem) {
+                    Animatable(if (isEnteringItem) 0.94f else 1f)
+                }
+                LaunchedEffect(isEnteringItem) {
+                    if (isEnteringItem) {
+                        bubbleEntrance.animateTo(
+                            1f,
+                            animationSpec = tween(240, easing = FastOutSlowInEasing)
+                        )
+                        if (enteringChatItemId == item.id) enteringChatItemId = null
+                    }
+                }
 
                 val itemMessageIds = remember(item.id) {
                     when (item) {
@@ -4528,6 +4550,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = bubbleEntrance.value
+                            scaleX = bubbleEntrance.value
+                            scaleY = bubbleEntrance.value
+                            translationY = (1f - bubbleEntrance.value) * 18.dp.toPx()
+                        }
                         .background(rowBackgroundColor)
                         .pointerInput(item.id, isSelectionMode) {
                             detectTapGestures(
