@@ -12,6 +12,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -3835,6 +3836,7 @@ fun InstagramImageGrid(
 // ────────────────────────────────────────────────────────
 // SCREEN 7 — INSTANT MESSENGER CHAT COMPONENT
 // ────────────────────────────────────────────────────────
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Screen7Chat(viewModel: MainViewModel) {
     // DIAGNOSTIC: timing markers to pin down exactly what's slow when a chat opens. Safe/cheap to
