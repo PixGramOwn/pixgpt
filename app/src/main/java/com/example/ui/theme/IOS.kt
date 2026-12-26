@@ -468,15 +468,16 @@ fun IOSStackScreen(
 // soft colored glows. The message list scrolls over it.
 
 fun Modifier.chatWallpaper(): Modifier = this.drawBehind {
+    // Match the app's true-black #070707 surfaces; keep only a barely visible graphite lift.
     drawRect(
         brush = Brush.verticalGradient(
-            listOf(Color(0xFF171717), Color(0xFF1F1F1F), Color(0xFF191919))
+            listOf(Color(0xFF070707), Color(0xFF0B0B0B), Color(0xFF080808))
         )
     )
     val base = minOf(size.width, size.height)
     drawRect(
         brush = Brush.radialGradient(
-            colors = listOf(Color.White.copy(alpha = 0.025f), Color.Transparent),
+            colors = listOf(Color.White.copy(alpha = 0.012f), Color.Transparent),
             center = Offset(size.width * 0.5f, size.height * 0.02f),
             radius = base * 0.9f
         )
