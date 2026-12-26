@@ -486,7 +486,7 @@ fun Modifier.chatWallpaper(): Modifier = this.drawBehind {
 
 /** Sent-message bubble: iOS Messages' subtle top-light → bottom-deep blue. */
 val IOSSentBubbleBrush: Brush = Brush.verticalGradient(
-    listOf(Color(0xFF3A9BFF), Color(0xFF0A7BF5))
+    listOf(Color(0xFF2D8CF0), Color(0xFF1877DC))
 )
 
 /** iOS-style search field that acts as a button (taps open the real search screen). */
