@@ -5253,17 +5253,21 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 .imePadding()
         ) {
         // Soft fade is painted BEHIND the composer. Keep the composer itself clear.
+        // Deep fade overlay sits over the scrolling messages but UNDER the composer.
+        // Messages visually sink into this dark zone as they approach the input bar.
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(104.dp)
+                .height(176.dp)
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
                             0.0f to Color.Transparent,
-                            0.48f to Color.Black.copy(alpha = 0.055f),
-                            1.0f to Color.Black.copy(alpha = 0.20f)
+                            0.22f to Color.Black.copy(alpha = 0.035f),
+                            0.52f to Color.Black.copy(alpha = 0.24f),
+                            0.78f to Color.Black.copy(alpha = 0.58f),
+                            1.0f to Color.Black.copy(alpha = 0.86f)
                         )
                     )
                 )
