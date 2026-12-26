@@ -849,7 +849,7 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
                 androidx.compose.animation.core.animate(
                     initialValue = 0f,
                     targetValue = 1f,
-                    animationSpec = tween(430, easing = CubicBezierEasing(0.22f, 0.82f, 0.2f, 1f))
+                    animationSpec = tween(560, easing = CubicBezierEasing(0.22f, 0.82f, 0.2f, 1f))
                 ) { value, _ ->
                     searchMorph.progress = value
                 }
@@ -2696,12 +2696,12 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
             AnimatedVisibility(
                 visible = true,
                 modifier = Modifier.weight(1f),
-                enter = fadeIn(tween(190)) + slideInVertically(
-                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                enter = fadeIn(tween(260)) + slideInVertically(
+                    animationSpec = tween(360, easing = FastOutSlowInEasing),
                     initialOffsetY = { it / 28 }
                 ),
-                exit = fadeOut(tween(120)) + slideOutVertically(
-                    animationSpec = tween(170, easing = FastOutSlowInEasing),
+                exit = fadeOut(tween(180)) + slideOutVertically(
+                    animationSpec = tween(260, easing = FastOutSlowInEasing),
                     targetOffsetY = { it / 36 }
                 )
             ) {
@@ -4060,7 +4060,10 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 lastKnownLastItemId = newLastId
                 enteringChatItemId = newLastId
                 if (shouldFollow) {
-                    lazyListState.animateScrollToItem(chatItems.size - 1)
+                    lazyListState.animateScrollToItem(
+                        chatItems.size - 1,
+                        animationSpec = tween(400, easing = FastOutSlowInEasing)
+                    )
                 }
             }
         }
@@ -4565,7 +4568,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
                 Box(
                     modifier = Modifier
-                        .animateItemPlacement(animationSpec = tween(320, easing = FastOutSlowInEasing))
+                        .animateItemPlacement(animationSpec = tween(400, easing = FastOutSlowInEasing))
                         .fillMaxWidth()
                         .graphicsLayer {
                             alpha = bubbleEntrance.value
@@ -5296,7 +5299,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .imePadding()
-                .offset(y = 76.dp)
+                .offset(y = 92.dp)
         ) {
         // Soft fade is painted BEHIND the composer. Keep the composer itself clear.
         // Deep fade overlay sits over the scrolling messages but UNDER the composer.
@@ -5305,15 +5308,15 @@ fun Screen7Chat(viewModel: MainViewModel) {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(176.dp)
+                .height(208.dp)
                 .background(
                     Brush.verticalGradient(
                         colorStops = arrayOf(
                             0.0f to Color.Transparent,
-                            0.22f to Color.Black.copy(alpha = 0.035f),
-                            0.52f to Color.Black.copy(alpha = 0.24f),
-                            0.78f to Color.Black.copy(alpha = 0.58f),
-                            1.0f to Color.Black.copy(alpha = 0.86f)
+                            0.18f to Color.Black.copy(alpha = 0.06f),
+                            0.48f to Color.Black.copy(alpha = 0.32f),
+                            0.74f to Color.Black.copy(alpha = 0.72f),
+                            1.0f to Color.Black.copy(alpha = 0.94f)
                         )
                     )
                 )
