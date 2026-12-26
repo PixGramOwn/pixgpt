@@ -3397,7 +3397,7 @@ fun Screen6Search(
                     keyboardController?.hide()
                     viewModel.popScreen()
                 }) {
-                    Icon(Icons.Default.ChevronLeft, contentDescription = "Back", tint = PixGramBF, modifier = Modifier.size(34.dp))
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = PixGramBF, modifier = Modifier.size(24.dp))
                 }
 
                 BasicTextField(
