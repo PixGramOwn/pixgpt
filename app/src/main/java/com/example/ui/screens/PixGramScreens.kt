@@ -5411,6 +5411,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .offset(y = 4.dp)
                             .padding(horizontal = 9.dp)
                             .heightIn(min = 56.dp)
                             .clip(RoundedCornerShape(26.dp))
