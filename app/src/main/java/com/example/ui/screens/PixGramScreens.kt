@@ -4563,6 +4563,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
                 Box(
                     modifier = Modifier
+                        .animateItemPlacement(animationSpec = tween(320, easing = FastOutSlowInEasing))
                         .fillMaxWidth()
                         .graphicsLayer {
                             alpha = bubbleEntrance.value
@@ -5293,7 +5294,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .imePadding()
-                .offset(y = 48.dp)
+                .offset(y = 76.dp)
         ) {
         // Soft fade is painted BEHIND the composer. Keep the composer itself clear.
         // Deep fade overlay sits over the scrolling messages but UNDER the composer.
@@ -5380,46 +5381,57 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 6.dp)
-                                .background(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.04f))
-                                    ),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .background(PixGramCARD.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 5.dp, vertical = 0.dp)
+                                .padding(bottom = 8.dp)
+                                .clip(RoundedCornerShape(15.dp))
+                                .background(Color.White.copy(alpha = 0.055f), RoundedCornerShape(15.dp))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(15.dp))
+                                .padding(start = 11.dp, end = 7.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
                                     .width(3.dp)
-                                    .height(28.dp)
-                                    .background(PixGramONLINE, RoundedCornerShape(2.dp))
+                                    .height(36.dp)
+                                    .background(
+                                        Brush.verticalGradient(listOf(PixGramONLINE, PixGramONLINE.copy(alpha = 0.35f))),
+                                        RoundedCornerShape(3.dp)
+                                    )
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (currentReply.fromPhone == myPhone) "Siz" else (partner?.name ?: "Foydalanuvchi"),
+                                    text = "JAVOB",
                                     color = PixGramONLINE,
+                                    fontSize = 9.sp,
+                                    letterSpacing = 1.1.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (currentReply.fromPhone == myPhone) "Sizga" else (partner?.name ?: "Foydalanuvchi"),
+                                    color = Color.White.copy(alpha = 0.92f),
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = when (currentReply.type) {
                                         "image" -> "\uD83D\uDCF7 Rasm"
                                         "voice" -> "\uD83C\uDFA4 Ovozli xabar"
-                                        else -> currentReply.text
+                                        else -> currentReply.text.ifBlank { "Xabar" }
                                     },
-                                    color = Color(0xFFCCCCCC),
-                                    fontSize = 13.sp,
+                                    color = Color.White.copy(alpha = 0.62f),
+                                    fontSize = 11.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            IconButton(onClick = { viewModel.cancelReply() }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Default.Close, contentDescription = "Bekor qilish", tint = PixGramTEXT_DIM, modifier = Modifier.size(18.dp))
+                            IconButton(
+                                onClick = { viewModel.cancelReply() },
+                                modifier = Modifier.size(32.dp).iosClearGlassSurface(shape = CircleShape, elevation = 0.dp)
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Javobni bekor qilish", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(15.dp))
                             }
                         }
                     }
