@@ -2671,6 +2671,24 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                         maxLines = 1
                     )
                 }
+                if (isHomeSearchActive) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    IconButton(
+                        onClick = {
+                            isHomeSearchActive = false
+                            viewModel.clearSearchQuery()
+                            homeKeyboardController?.hide()
+                        },
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Qidiruvni yopish",
+                            tint = Color.White.copy(alpha = 0.82f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
 
         if (isHomeSearchActive) {
@@ -2874,18 +2892,14 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 IOSTab("news", "Yangiliklar", Icons.Default.Announcement, "tab_news")
             )
         }
-        IOSTabBar(
-            modifier = Modifier.align(Alignment.BottomCenter),
-            tabs = tabItems,
-            selectedId = currentTab,
-            onSelect = { id ->
-                if (isHomeSearchActive) {
-                    isHomeSearchActive = false
-                    viewModel.clearSearchQuery()
-                }
-                currentTab = id
-            }
-        )
+        if (!isHomeSearchActive) {
+            IOSTabBar(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                tabs = tabItems,
+                selectedId = currentTab,
+                onSelect = { id -> currentTab = id }
+            )
+        }
 
         // Custom Animated Bottom Sheet Overlay
         AnimatedVisibility(
@@ -5279,6 +5293,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .imePadding()
+                .offset(y = 4.dp)
         ) {
         // Soft fade is painted BEHIND the composer. Keep the composer itself clear.
         // Deep fade overlay sits over the scrolling messages but UNDER the composer.
