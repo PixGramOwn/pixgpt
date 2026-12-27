@@ -13,7 +13,7 @@ android {
 
   defaultConfig {
     applicationId = "com.aistudio.pixgram.zkwvxp"
-    minSdk = 24
+    minSdk = 29
     targetSdk = 36
     versionCode = 1
     versionName = "1.0"
@@ -47,6 +47,13 @@ android {
     }
     debug {
       signingConfig = signingConfigs.getByName("debugConfig")
+    }
+    // Optimized sideloadable build: same shrinking/obfuscation profile as release,
+    // but signed with the repository's generated debug key for CI artifact testing.
+    create("fast") {
+      initWith(getByName("release"))
+      signingConfig = signingConfigs.getByName("debugConfig")
+      matchingFallbacks += listOf("release")
     }
   }
   compileOptions {

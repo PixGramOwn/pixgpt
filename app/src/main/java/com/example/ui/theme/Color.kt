@@ -31,5 +31,5 @@ val PixGramIMAGE_BORDER = Color(0xFF9AB0C4).copy(alpha = 0.45f)
 val IOSSeparator = Color(0xFF38383A)
 val IOSCellHighlight = Color(0xFF2C2C2E)
 val IOSFill = Color(0xFF767680).copy(alpha = 0.24f)   // search field / pill fill
-val IOSBubbleIn = Color(0xFF2A2A2D)                   // received message bubble
+val IOSBubbleIn = Color(0xFF202124)                   // Telegram-like graphite received bubble
 val IOSChatBG = Color(0xFF070707)

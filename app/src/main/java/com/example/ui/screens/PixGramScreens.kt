@@ -5,16 +5,19 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import android.util.Log
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -267,8 +270,8 @@ object Lang {
                 "enter_code" to "KODNI KIRITING",
                 "otp_desc" to "SMS kodni kiriting",
                 "profile_title" to "PROFIL SOZLAMASI",
-                "profile_name" to "ISIM KIRITING",
-                "profile_username" to "USERANAME @",
+                "profile_name" to "Ism",
+                "profile_username" to "Username",
                 "profile_save" to "SAQLASH",
                 "search_placeholder" to "Qidiruv...",
                 "no_chats" to "HOZIRDA HECH QANDAY\nCHATGA EGA EMASSIZ",
@@ -293,8 +296,8 @@ object Lang {
                 "enter_code" to "ENTER OTP",
                 "otp_desc" to "Enter the SMS Code",
                 "profile_title" to "PROFILE SETTINGS",
-                "profile_name" to "ENTER NAME",
-                "profile_username" to "USERNAME @",
+                "profile_name" to "Name",
+                "profile_username" to "Username",
                 "profile_save" to "SAVE",
                 "search_placeholder" to "Search...",
                 "no_chats" to "YOU HAVE NO CHATS CURRENTLY",
@@ -319,8 +322,8 @@ object Lang {
                 "enter_code" to "ВВЕДИТЕ СМС-КОД",
                 "otp_desc" to "Введите СМС код",
                 "profile_title" to "НАСТРОЙКА ПРОФИЛЯ",
-                "profile_name" to "ВВЕДИТЕ ИМЯ",
-                "profile_username" to "ЮЗЕРНЕЙМ @",
+                "profile_name" to "Имя",
+                "profile_username" to "Имя пользователя",
                 "profile_save" to "СОХРАНИТЬ",
                 "search_placeholder" to "Поиск...",
                 "no_chats" to "У ВАС НЕТ ЧАТОВ",
@@ -752,69 +755,86 @@ private fun SearchMorphOverlay(morph: SearchMorphState) {
     val target = morph.targetBounds ?: return
     if (!morph.isActive || source.width <= 0f || source.height <= 0f) return
 
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val sourceWidth = with(density) { source.width.toDp() }
-    val sourceHeight = with(density) { source.height.toDp() }
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val p = morph.progress.coerceIn(0f, 1f)
+        val left = source.left + (target.left - source.left) * p
+        val top = source.top + (target.top - source.top) * p
+        val width = source.width + (target.width - source.width) * p
+        val height = source.height + (target.height - source.height) * p
+        val topLeft = androidx.compose.ui.geometry.Offset(left, top)
+        val capsuleSize = androidx.compose.ui.geometry.Size(width, height)
+        val sourceCorner = 10.dp.toPx()
+        val targetCorner = height / 2f
+        val interpolatedCorner = sourceCorner + (targetCorner - sourceCorner) * p
+        val corner = androidx.compose.ui.geometry.CornerRadius(interpolatedCorner, interpolatedCorner)
 
-    Box(
-        modifier = Modifier
-            .offset {
-                IntOffset(source.left.roundToInt(), source.top.roundToInt())
-            }
-            .size(sourceWidth, sourceHeight)
-            .graphicsLayer {
-                val p = morph.progress.coerceIn(0f, 1f)
-                translationX = (target.left - source.left) * p
-                translationY = (target.top - source.top) * p
-                scaleX = 1f + ((target.width / source.width) - 1f) * p
-                scaleY = 1f + ((target.height / source.height) - 1f) * p
-                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
-            }
-            .shadow(14.dp, CircleShape)
-            .clip(CircleShape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        Color(0xFF29292D).copy(alpha = 0.98f),
-                        Color(0xFF151518).copy(alpha = 0.98f)
-                    )
-                )
-            )
-            .border(
-                0.8.dp,
-                Brush.verticalGradient(
-                    listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.045f))
-                ),
-                CircleShape
+        drawRoundRect(
+            color = Color.Black.copy(alpha = 0.24f),
+            topLeft = androidx.compose.ui.geometry.Offset(left, top + 3.dp.toPx()),
+            size = capsuleSize,
+            cornerRadius = corner
+        )
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFF29292D).copy(alpha = 0.98f), Color(0xFF151518).copy(alpha = 0.98f)),
+                startY = top,
+                endY = top + height
             ),
-        contentAlignment = Alignment.CenterStart
+            topLeft = topLeft,
+            size = capsuleSize,
+            cornerRadius = corner
+        )
+        drawRoundRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.045f)),
+                startY = top,
+                endY = top + height
+            ),
+            topLeft = topLeft,
+            size = capsuleSize,
+            cornerRadius = corner,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.8.dp.toPx())
+        )
+    }
+
+    Row(
+        modifier = Modifier.offset {
+            val p = morph.progress.coerceIn(0f, 1f)
+            val left = source.left + (target.left - source.left) * p
+            val top = source.top + (target.top - source.top) * p
+            val height = source.height + (target.height - source.height) * p
+            val contentInset = 8.dp.toPx() + (15.dp.toPx() - 8.dp.toPx()) * p
+            IntOffset(
+                (left + contentInset).roundToInt(),
+                (top + (height - 28.dp.toPx()) / 2f).roundToInt()
+            )
+        }.height(28.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.Default.Search,
-                contentDescription = null,
-                tint = PixGramTEXT_DIM,
-                modifier = Modifier.size(19.dp)
-            )
-            Spacer(modifier = Modifier.width(9.dp))
-            Text(
-                text = "Qidirish",
-                color = PixGramTEXT_DIM,
-                fontSize = 15.sp,
-                maxLines = 1
-            )
-        }
+        Icon(
+            Icons.Default.Search,
+            contentDescription = null,
+            tint = PixGramTEXT_DIM,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = "Qidirish",
+            color = PixGramTEXT_DIM,
+            fontSize = 17.sp,
+            maxLines = 1
+        )
     }
 }
-
 @Composable
 fun AppNavigationContainer(viewModel: MainViewModel) {
     val searchMorph = remember { SearchMorphState() }
     val screenStack by viewModel.screenStack.collectAsState()
     val activeScreen = screenStack.lastOrNull() ?: AppScreen.LANGUAGE
+
+    BackHandler(enabled = screenStack.size > 1) {
+        viewModel.popScreen()
+    }
 
     LaunchedEffect(activeScreen, searchMorph.requestId, searchMorph.targetBounds) {
         if (activeScreen != AppScreen.SEARCH) {
@@ -829,7 +849,7 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
                 androidx.compose.animation.core.animate(
                     initialValue = 0f,
                     targetValue = 1f,
-                    animationSpec = tween(390, easing = FastOutSlowInEasing)
+                    animationSpec = tween(560, easing = CubicBezierEasing(0.22f, 0.82f, 0.2f, 1f))
                 ) { value, _ ->
                     searchMorph.progress = value
                 }
@@ -902,7 +922,6 @@ fun AppNavigationContainer(viewModel: MainViewModel) {
             Screen6Search(viewModel, searchMorph)
         }
 
-        SearchMorphOverlay(searchMorph)
 
         IOSStackScreen(
             visible = screenStack.contains(AppScreen.CHAT),
@@ -1435,7 +1454,8 @@ fun rememberDecodedImage(base64Str: String?): androidx.compose.ui.graphics.Image
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             imageDecodeSemaphore.withPermit {
             try {
-                val decoded = Base64.decode(base64Str, Base64.DEFAULT)
+                val imagePayload = base64Str.substringAfter("base64,", base64Str)
+                val decoded = Base64.decode(imagePayload, Base64.DEFAULT)
                 
                 // Decode bounds first to get original size
                 val options = BitmapFactory.Options().apply {
@@ -1463,7 +1483,8 @@ fun rememberDecodedImage(base64Str: String?): androidx.compose.ui.graphics.Image
                 options.inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
                 
                 val bmp = BitmapFactory.decodeByteArray(decoded, 0, decoded.size, options)
-                val imgBmp = bmp?.asImageBitmap()
+                // 1x1 transparent PNG is the server's no-photo sentinel, not an actual avatar.
+                val imgBmp = bmp?.takeIf { it.width > 1 && it.height > 1 }?.asImageBitmap()
                 if (imgBmp != null) {
                     synchronized(decodedImageCache) {
                         decodedImageCache.put(base64Str, imgBmp)
@@ -1477,6 +1498,30 @@ fun rememberDecodedImage(base64Str: String?): androidx.compose.ui.graphics.Image
         }
     }
     return bitmapState
+}
+
+@Composable
+private fun PixGramAvatarFallback(displayName: String?, modifier: Modifier = Modifier) {
+    val normalizedName = displayName?.trim().orEmpty()
+    val initial = remember(normalizedName) {
+        normalizedName.firstOrNull()?.uppercaseChar()?.toString() ?: "•"
+    }
+
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color(0xFFB1B1B1)),
+        contentAlignment = Alignment.Center
+    ) {
+        BoxWithConstraints {
+            Text(
+                text = initial,
+                color = Color.White,
+                fontSize = (maxWidth.value * 0.44f).coerceIn(15f, 44f).sp,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
 }
 
 @Composable
@@ -1508,27 +1553,7 @@ fun PixGramAvatar(
                     contentScale = ContentScale.Crop
                 )
             } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color(0xFF1B1B1B)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    BoxWithConstraints {
-                        val initial = displayName
-                            ?.trim()
-                            ?.firstOrNull()
-                            ?.uppercaseChar()
-                            ?.toString()
-                            ?: "•"
-                        Text(
-                            text = initial,
-                            color = Color.White,
-                            fontSize = (maxWidth.value * 0.42f).coerceIn(16f, 56f).sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
+                PixGramAvatarFallback(displayName, Modifier.fillMaxSize())
             }
         }
         
@@ -1632,10 +1657,8 @@ fun Screen1Language(viewModel: MainViewModel) {
             Box(
                 modifier = Modifier
                     .offset(y = animatedOffset)
-                    .background(PixGramCARD, RoundedCornerShape(16.dp))
-                    .border(1.dp, PixGramBN, RoundedCornerShape(16.dp))
                     .width(310.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
             ) {
                 Column {
                     val langs = listOf(
@@ -1877,8 +1900,8 @@ fun Screen2Phone(viewModel: MainViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp)
-                        .background(PixGramCARD, RoundedCornerShape(14.dp))
-                        .border(1.dp, borderGlow, RoundedCornerShape(14.dp))
+                        .iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 2.dp)
+                        .then(if (isFocused) Modifier.border(1.dp, PixGramBF.copy(alpha = 0.8f), RoundedCornerShape(18.dp)) else Modifier)
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1974,8 +1997,8 @@ fun Screen2Phone(viewModel: MainViewModel) {
                             onClick = { viewModel.requestCode() },
                             modifier = Modifier
                                 .size(50.dp)
-                                .background(PixGramBTN, RoundedCornerShape(14.dp))
-                                .border(1.dp, Color.White, RoundedCornerShape(14.dp))
+                                .iosGlassSurface(shape = RoundedCornerShape(17.dp), elevation = 2.dp)
+                                .background(Color(0xFF168BFA).copy(alpha = 0.18f), RoundedCornerShape(17.dp))
                                 .testTag("submit_phone_button"),
                             enabled = !isLoading
                         ) {
@@ -2128,8 +2151,9 @@ fun Screen3OTP(viewModel: MainViewModel) {
                     Box(
                         modifier = Modifier
                             .size(52.dp, 56.dp)
-                            .background(PixGramCARD, RoundedCornerShape(12.dp))
-                            .border(1.dp, borderHex, RoundedCornerShape(12.dp)),
+                            .clip(RoundedCornerShape(15.dp))
+                            .background(Color.White.copy(alpha = if (isActive) 0.105f else 0.055f))
+                            .border(0.8.dp, if (errorTrigger > 0 && digit.isEmpty()) PixGramBE else borderHex.copy(alpha = 0.68f), RoundedCornerShape(15.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         BasicTextField(
@@ -2338,18 +2362,22 @@ fun Screen4Profile(viewModel: MainViewModel) {
                         contentScale = ContentScale.Crop
                     )
                 } else {
+                    PixGramAvatarFallback(name, Modifier.fillMaxSize())
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.White.copy(alpha = 0.035f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.22f), CircleShape),
+                    contentAlignment = Alignment.BottomCenter
+                ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color(0xFF1B1B1B)),
-                        contentAlignment = Alignment.Center
+                            .padding(bottom = 5.dp)
+                            .iosClearGlassSurface(shape = RoundedCornerShape(10.dp), elevation = 0.dp)
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
                     ) {
-                        Text(
-                            text = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•",
-                            color = Color.White,
-                            fontSize = 38.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                        Text("Rasm", color = Color.White.copy(alpha = 0.92f), fontSize = 10.sp)
                     }
                 }
             }
@@ -2372,12 +2400,15 @@ fun Screen4Profile(viewModel: MainViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White.copy(alpha = 0.065f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                         .testTag("name_field"),
                     shape = RoundedCornerShape(12.dp),
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = PixGramCARD,
-                        unfocusedContainerColor = PixGramCARD,
-                        disabledContainerColor = PixGramCARD,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
                         focusedTextColor = Color.White,
@@ -2413,12 +2444,15 @@ fun Screen4Profile(viewModel: MainViewModel) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color.White.copy(alpha = 0.065f))
+                        .border(0.8.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                         .testTag("username_field"),
                     shape = RoundedCornerShape(12.dp),
                     colors = TextFieldDefaults.colors(
-                        focusedContainerColor = PixGramCARD,
-                        unfocusedContainerColor = PixGramCARD,
-                        disabledContainerColor = PixGramCARD,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
                         focusedIndicatorColor = Color.Transparent,
                         unfocusedIndicatorColor = Color.Transparent,
                         focusedTextColor = Color.White,
@@ -2454,8 +2488,8 @@ fun Screen4Profile(viewModel: MainViewModel) {
                         onClick = { viewModel.createProfile() },
                         modifier = Modifier
                             .size(50.dp)
-                            .background(PixGramBTN, RoundedCornerShape(14.dp))
-                            .border(1.dp, Color.White, RoundedCornerShape(14.dp))
+                            .iosGlassSurface(shape = RoundedCornerShape(17.dp), elevation = 2.dp)
+                            .background(Color(0xFF168BFA).copy(alpha = 0.18f), RoundedCornerShape(17.dp))
                             .testTag("submit_profile_button"),
                         enabled = !isLoading
                     ) {
@@ -2489,10 +2523,39 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
     val selectedLang by viewModel.selectedLanguage.collectAsState()
     val myName by viewModel.myName.collectAsState()
     val partners by viewModel.chatPartners.collectAsState()
+    val myPhone by viewModel.myPhone.collectAsState()
     var currentTab by remember { mutableStateOf("chats") } // "chats", "groups", "news", "settings"
     var showAccountSheet by remember { mutableStateOf(false) }
+    var isHomeSearchActive by remember { mutableStateOf(false) }
+    val searchQuery by viewModel.searchQuery.collectAsState()
+    val homeSearchFocusRequester = remember { FocusRequester() }
+    val homeKeyboardController = LocalSoftwareKeyboardController.current
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BackHandler(enabled = isHomeSearchActive) {
+        isHomeSearchActive = false
+        viewModel.clearSearchQuery()
+        homeKeyboardController?.hide()
+    }
+
+    LaunchedEffect(isHomeSearchActive) {
+        if (isHomeSearchActive) {
+            delay(140)
+            homeSearchFocusRequester.requestFocus()
+            homeKeyboardController?.show()
+        } else {
+            homeKeyboardController?.hide()
+        }
+    }
+
+    Box(
+        modifier = (if (isHomeSearchActive) {
+            Modifier.fillMaxSize().swipeToBack {
+                isHomeSearchActive = false
+                viewModel.clearSearchQuery()
+                homeKeyboardController?.hide()
+            }
+        } else Modifier.fillMaxSize())
+    ) {
         Column(modifier = Modifier.fillMaxSize().background(PixGramBG)) {
             // iOS large-title header. Title on the left; my avatar on the right keeps ALL the old
             // gestures (tap = settings, double-tap = switch account, long-press = account sheet).
@@ -2550,40 +2613,111 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                             contentScale = ContentScale.Crop
                         )
                     } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color(0xFF1B1B1B)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = myName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•",
-                                color = Color.White,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
+                        PixGramAvatarFallback(myName, Modifier.fillMaxSize())
                     }
                 }
             }
-            Box(
+            Row(
                 modifier = Modifier
+                    .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .onGloballyPositioned { searchMorph.sourceBounds = it.boundsInRoot() }
-                    .graphicsLayer {
-                        alpha = if (searchMorph.isActive && searchMorph.targetBounds != null) 0f else 1f
+                    .height(36.dp)
+                    .iosClearGlassSurface(shape = RoundedCornerShape(10.dp), elevation = 1.dp)
+                    .clickable(enabled = !isHomeSearchActive) {
+                        viewModel.clearSearchQuery()
+                        isHomeSearchActive = true
                     }
-                    .testTag("search_icon")
+                    .padding(horizontal = 8.dp)
+                    .testTag("search_icon"),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                IOSSearchPill(
-                    text = "Qidirish",
-                    onClick = {
-                        searchMorph.begin()
-                        viewModel.pushScreen(AppScreen.SEARCH)
+                Icon(
+                    imageVector = Icons.Default.Search,
+                    contentDescription = "Qidirish",
+                    tint = PixGramTEXT_DIM,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                if (isHomeSearchActive) {
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = { viewModel.setSearchQuery(it) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .focusRequester(homeSearchFocusRequester)
+                            .testTag("home_search_field"),
+                        textStyle = TextStyle(color = Color.White, fontSize = 17.sp),
+                        singleLine = true,
+                        cursorBrush = SolidColor(PixGramBF),
+                        decorationBox = { innerTextField ->
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (searchQuery.isEmpty()) {
+                                    Text(
+                                        "Qidiruv",
+                                        color = PixGramTEXT_DIM,
+                                        fontSize = 17.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        }
+                    )
+                } else {
+                    Text(
+                        text = "Qidirish",
+                        color = PixGramTEXT_DIM,
+                        fontSize = 17.sp,
+                        maxLines = 1
+                    )
+                }
+                if (isHomeSearchActive) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    IconButton(
+                        onClick = {
+                            isHomeSearchActive = false
+                            viewModel.clearSearchQuery()
+                            homeKeyboardController?.hide()
+                        },
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Qidiruvni yopish",
+                            tint = Color.White.copy(alpha = 0.82f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+        if (isHomeSearchActive) {
+            AnimatedVisibility(
+                visible = true,
+                modifier = Modifier.weight(1f),
+                enter = fadeIn(tween(260)) + slideInVertically(
+                    animationSpec = tween(360, easing = FastOutSlowInEasing),
+                    initialOffsetY = { it / 28 }
+                ),
+                exit = fadeOut(tween(180)) + slideOutVertically(
+                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                    targetOffsetY = { it / 36 }
+                )
+            ) {
+                Screen6Search(
+                    viewModel = viewModel,
+                    searchMorph = searchMorph,
+                    inlineMode = true,
+                    modifier = Modifier.fillMaxSize(),
+                    onInlineResultSelected = { profile ->
+                        isHomeSearchActive = false
+                        homeKeyboardController?.hide()
+                        viewModel.clickSearchResult(profile, closeSearchScreen = false)
                     }
                 )
             }
-
+        } else {
         Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
             // MAIN RIGHT PANEL WITH TRANSITION ANIMATIONS (Issue #3 solved!)
             AnimatedContent(
@@ -2697,7 +2831,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                                     flingBehavior = rememberDampenedFlingBehavior()
                                 ) {
                                     items(partners, key = { it.phone }) { partner ->
-                                        ChatRowItem(partner) {
+                                        ChatRowItem(partner, isMe = partner.phone == myPhone) {
                                             viewModel.openChatThread(partner)
                                         }
                                     }
@@ -2745,6 +2879,7 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 }
             }
         }
+        }
 
     }
 
@@ -2758,12 +2893,14 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 IOSTab("news", "Yangiliklar", Icons.Default.Announcement, "tab_news")
             )
         }
-        IOSTabBar(
-            modifier = Modifier.align(Alignment.BottomCenter),
-            tabs = tabItems,
-            selectedId = currentTab,
-            onSelect = { id -> currentTab = id }
-        )
+        if (!isHomeSearchActive) {
+            IOSTabBar(
+                modifier = Modifier.align(Alignment.BottomCenter),
+                tabs = tabItems,
+                selectedId = currentTab,
+                onSelect = { id -> currentTab = id }
+            )
+        }
 
         // Custom Animated Bottom Sheet Overlay
         AnimatedVisibility(
@@ -2795,12 +2932,10 @@ fun Screen5Home(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable(enabled = false) {} // prevent touch pass-through
-                    .iosGlassSurface(
-                        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                        elevation = 20.dp
-                    ),
+                    .background(Color(0xFF191919), RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp)),
                 shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF191919))
             ) {
                 Column(
                     modifier = Modifier
@@ -3098,7 +3233,7 @@ fun formatChatListTime(ts: Long): String {
 }
 
 @Composable
-fun ChatRowItem(partner: ChatPartnerEntity, onClick: () -> Unit) {
+fun ChatRowItem(partner: ChatPartnerEntity, isMe: Boolean = false, onClick: () -> Unit) {
     val timeLabel = remember(partner.lastMsgTimestamp) { formatChatListTime(partner.lastMsgTimestamp) }
     val hasUnread = partner.unreadCount > 0
 
@@ -3137,8 +3272,17 @@ fun ChatRowItem(partner: ChatPartnerEntity, onClick: () -> Unit) {
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f, fill = false)
                     )
+                    if (isMe) {
+                        Text(
+                            text = "[me]",
+                            color = Color.White.copy(alpha = 0.70f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(start = 5.dp)
+                        )
+                    }
                     if (timeLabel.isNotEmpty()) {
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -3196,7 +3340,13 @@ fun ChatRowItem(partner: ChatPartnerEntity, onClick: () -> Unit) {
 // SCREEN 6 — SEARCH USERS OVERLAY
 // ────────────────────────────────────────────────────────
 @Composable
-fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
+fun Screen6Search(
+    viewModel: MainViewModel,
+    searchMorph: SearchMorphState,
+    inlineMode: Boolean = false,
+    onInlineResultSelected: ((ProfileObj) -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
     val query by viewModel.searchQuery.collectAsState()
     val results by viewModel.searchResults.collectAsState()
     val history by viewModel.searchHistory.collectAsState()
@@ -3204,27 +3354,28 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
 
     val searchFieldFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
-    LaunchedEffect(searchMorph.requestId) {
-        // The input is focused only after its shared-element motion has settled. If the screen is
-        // dismissed during the morph, this wait is cancelled with the outgoing screen instead of
-        // opening the keyboard behind it.
-        if (searchMorph.requestId > 0) {
-            androidx.compose.runtime.snapshotFlow { searchMorph.completedRequestId }
-                .first { it == searchMorph.requestId }
-        } else {
-            delay(150)
+    LaunchedEffect(Unit) {
+        if (!inlineMode) {
+            delay(220)
+            searchFieldFocusRequester.requestFocus()
+            keyboardController?.show()
         }
-        delay(70)
-        searchFieldFocusRequester.requestFocus()
-        keyboardController?.show()
+    }
+
+    BackHandler(enabled = !inlineMode) {
+        keyboardController?.hide()
+        viewModel.popScreen()
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PixGramBG)
-            .graphicsLayer { alpha = if (searchMorph.isActive) searchMorph.progress else 1f }
+        modifier = (if (!inlineMode) {
+            modifier.fillMaxSize().background(PixGramBG).swipeToBack {
+                keyboardController?.hide()
+                viewModel.popScreen()
+            }
+        } else modifier.fillMaxSize().background(PixGramBG))
     ) {
+        if (!inlineMode) {
         // A separate material layer drops from above while the search capsule travels to its slot.
         Box(
             modifier = Modifier
@@ -3234,9 +3385,6 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        translationY = -56.dp.toPx() * (1f - searchMorph.progress.coerceIn(0f, 1f))
-                    }
                     .iosGlassSurface(
                         shape = RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp),
                         elevation = 8.dp
@@ -3250,7 +3398,7 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                     keyboardController?.hide()
                     viewModel.popScreen()
                 }) {
-                    Icon(Icons.Default.ChevronLeft, contentDescription = "Back", tint = PixGramBF, modifier = Modifier.size(34.dp))
+                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = PixGramBF, modifier = Modifier.size(24.dp))
                 }
 
                 BasicTextField(
@@ -3259,10 +3407,6 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                     modifier = Modifier
                         .weight(1f)
                         .height(42.dp)
-                        .onGloballyPositioned {
-                            if (searchMorph.isActive) searchMorph.targetBounds = it.boundsInRoot()
-                        }
-                        .graphicsLayer { alpha = if (searchMorph.isActive) 0f else 1f }
                         .focusRequester(searchFieldFocusRequester)
                         .testTag("search_field"),
                     textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
@@ -3272,7 +3416,7 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color(0xFF1B1B1B), RoundedCornerShape(21.dp))
+                                .iosClearGlassSurface(shape = RoundedCornerShape(21.dp), elevation = 0.dp)
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -3298,10 +3442,15 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
             }
         }
 
+        }
+
         // Search body results
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (query.trim().isEmpty() && history.isNotEmpty()) {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = if (inlineMode) PaddingValues(bottom = 92.dp) else PaddingValues(0.dp)
+                    ) {
                     item {
                         Text(
                             text = "Oxirgi qidiruv",
@@ -3312,7 +3461,8 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                     }
                     items(history, key = { it.phone }) { histItem ->
                         SearchRowItem(histItem) {
-                            viewModel.clickSearchResult(histItem)
+                            if (inlineMode) onInlineResultSelected?.invoke(histItem)
+                            else viewModel.clickSearchResult(histItem)
                         }
                     }
                 }
@@ -3341,7 +3491,10 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                         }
                     }
                 } else {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = if (inlineMode) PaddingValues(bottom = 92.dp) else PaddingValues(0.dp)
+                    ) {
                         item {
                             Text(
                                 text = "Qidiruv natijalari",
@@ -3352,8 +3505,9 @@ fun Screen6Search(viewModel: MainViewModel, searchMorph: SearchMorphState) {
                         }
                         items(results, key = { it.phone }) { resItem ->
                             SearchRowItem(resItem) {
-                                viewModel.clickSearchResult(resItem)
-                            }
+                            if (inlineMode) onInlineResultSelected?.invoke(resItem)
+                            else viewModel.clickSearchResult(resItem)
+                        }
                         }
                     }
                 }
@@ -3389,17 +3543,7 @@ fun SearchRowItem(profile: ProfileObj, onClick: () -> Unit) {
                     contentScale = ContentScale.Crop
                 )
             } else {
-                Box(
-                    modifier = Modifier.fillMaxSize().background(Color(0xFF1B1B1B)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = profile.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•",
-                        color = Color.White,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                PixGramAvatarFallback(profile.name, Modifier.fillMaxSize())
             }
         }
 
@@ -3692,6 +3836,7 @@ fun InstagramImageGrid(
 // ────────────────────────────────────────────────────────
 // SCREEN 7 — INSTANT MESSENGER CHAT COMPONENT
 // ────────────────────────────────────────────────────────
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Screen7Chat(viewModel: MainViewModel) {
     // DIAGNOSTIC: timing markers to pin down exactly what's slow when a chat opens. Safe/cheap to
@@ -3870,6 +4015,18 @@ fun Screen7Chat(viewModel: MainViewModel) {
         items
     }
 
+    // Follow new messages only when the reader was already at the bottom.
+    // The new bubble entrance and the list movement are coordinated by the same item ID.
+    var wasAtChatBottom by remember { mutableStateOf(true) }
+    var enteringChatItemId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(lazyListState) {
+        snapshotFlow {
+            val info = lazyListState.layoutInfo
+            info.totalItemsCount > 0 &&
+                info.visibleItemsInfo.lastOrNull()?.index == info.totalItemsCount - 1
+        }.collect { wasAtChatBottom = it }
+    }
+
     var showPartnerProfileDialog by remember { mutableStateOf(false) }
     var partnerProfileDetails by remember { mutableStateOf<com.example.data.api.ProfileObj?>(null) }
 
@@ -3889,7 +4046,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
     var isInitialScrollDone by remember { mutableStateOf(false) }
     var lastKnownLastItemId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(chatItems.size) {
+    LaunchedEffect(chatItems.lastOrNull()?.id) {
         if (chatItems.isNotEmpty()) {
             val newLastId = chatItems.last().id
             if (!isInitialScrollDone) {
@@ -3899,12 +4056,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 isInitialScrollDone = true
                 lastKnownLastItemId = newLastId
             } else if (newLastId != lastKnownLastItemId) {
-                // The last item actually changed -> a new message was sent/received at the bottom,
-                // so it's correct to scroll down to it. If chatItems.size changed but the last item
-                // is the same, older history was just prepended by loadOlderMessages() while the
-                // user was scrolling up to read it — don't yank their scroll position back down.
-                lazyListState.animateScrollToItem(chatItems.size - 1)
+                val shouldFollow = wasAtChatBottom
                 lastKnownLastItemId = newLastId
+                enteringChatItemId = newLastId
+                if (shouldFollow) {
+                    lazyListState.animateScrollToItem(chatItems.size - 1)
+                }
             }
         }
     }
@@ -3940,10 +4097,10 @@ fun Screen7Chat(viewModel: MainViewModel) {
             Card(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
+                    .padding(16.dp)
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(24.dp)),
                 shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = PixGramSIDEBAR_BG),
-                border = BorderStroke(1.dp, PixGramBORDER_SIDEBAR)
+                colors = CardDefaults.cardColors(containerColor = PixGramCARD)
             ) {
                 Column(
                     modifier = Modifier
@@ -4026,21 +4183,30 @@ fun Screen7Chat(viewModel: MainViewModel) {
         }
     }
 
-    // Dedicated near-black chat background (per request) — kept local to this screen rather than
-    // changing the shared PixGramBG constant, which every other screen also relies on.
-    val chatBackgroundColor = PixGramBG
-    val chatWallpaperPainter = painterResource(id = R.drawable.pixgram_chat_wallpaper)
-
-    Column(modifier = Modifier
-        .fillMaxSize()
-        .paint(chatWallpaperPainter, contentScale = ContentScale.Crop)
-        .swipeToBack { viewModel.closeChatThread() }
+    // Use the same shared PixGram chat background as the rest of the app's visual system.
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .chatWallpaper()
+            .swipeToBack { viewModel.closeChatThread() }
     ) {
         // CHAT HEADER TOPBAR
         if (isSelectionMode) {
             Surface(
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                color = Color(0xFF0C0C10).copy(alpha = 0.80f)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .background(Color(0xFF0A0A0A))
+                    .drawBehind {
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.075f),
+                            start = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
+                            end = androidx.compose.ui.geometry.Offset(size.width, size.height - 1.dp.toPx()),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    },
+                color = Color(0xFF0A0A0A),
+                tonalElevation = 0.dp
             ) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
@@ -4071,14 +4237,31 @@ fun Screen7Chat(viewModel: MainViewModel) {
             }
         } else {
         Surface(
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            color = Color(0xFF0C0C10).copy(alpha = 0.80f)
+            modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .background(Color(0xFF0A0A0A))
+                    .drawBehind {
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.075f),
+                            start = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
+                            end = androidx.compose.ui.geometry.Offset(size.width, size.height - 1.dp.toPx()),
+                            strokeWidth = 1.dp.toPx()
+                        )
+                    },
+                color = Color(0xFF0A0A0A),
+                tonalElevation = 0.dp
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { viewModel.closeChatThread() }) {
+                IconButton(
+                    onClick = { viewModel.closeChatThread() },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .iosGlassSurface(shape = CircleShape, elevation = 1.dp)
+                ) {
                     Icon(Icons.Default.ChevronLeft, contentDescription = "Back", tint = PixGramBF, modifier = Modifier.size(34.dp))
                 }
 
@@ -4142,9 +4325,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         DropdownMenu(
                             expanded = optionsMenuExpanded,
                             onDismissRequest = { optionsMenuExpanded = false },
+                            containerColor = Color.Transparent,
+                            tonalElevation = 0.dp,
+                            shadowElevation = 0.dp,
                             modifier = Modifier
-                                .background(PixGramSIDEBAR_BG)
-                                .border(1.dp, PixGramBN)
+                                .background(Color(0xD91F1F1F), RoundedCornerShape(18.dp))
+                                .iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
                         ) {
                             DropdownMenuItem(
                                 text = { Text("Shikoyat qilish", color = Color.White) },
@@ -4275,10 +4461,12 @@ fun Screen7Chat(viewModel: MainViewModel) {
         }
         HorizontalDivider(color = IOSSeparator, thickness = 0.5.dp)
 
-        // CHAT BUBBLES LIST
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        // CHAT BUBBLES LIST — full viewport behind the composer.
         LazyColumn(
             state = lazyListState,
-            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 8.dp),
+            contentPadding = PaddingValues(bottom = 128.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
             flingBehavior = rememberDampenedFlingBehavior()
         ) {
@@ -4299,16 +4487,16 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             .padding(vertical = 12.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = PixGramCARD.copy(alpha = 0.8f)),
-                            shape = RoundedCornerShape(12.dp)
+                        Box(
+                            modifier = Modifier
+                                .iosClearGlassSurface(shape = RoundedCornerShape(12.dp), elevation = 0.dp)
+                                .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = getReadableDateSeparator(separatorMsg.ts),
-                                color = PixGramTEXT_DIM,
+                                color = Color.White.copy(alpha = 0.78f),
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
@@ -4330,11 +4518,21 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         getReadableDateSeparator(nextItem.ts) != getReadableDateSeparator(item.ts)
                 }
 
-                // Note: a per-item entrance animation (fade+scale via LaunchedEffect) used to live here.
-                // LazyColumn disposes and recreates offscreen item composables, so that animation was
-                // re-triggering every single time a bubble scrolled back into view — running extra
-                // Animatable coroutines on every frame of a scroll gesture and causing the chat list
-                // to stutter/freeze while scrolling. It's removed; bubbles now render immediately.
+                // Animate only the newly appended message, never recycled history rows.
+                // A restrained rise + fade + scale gives the optimistic sent bubble a soft arrival.
+                val isEnteringItem = enteringChatItemId == item.id
+                val bubbleEntrance = remember(item.id, isEnteringItem) {
+                    Animatable(if (isEnteringItem) 0.94f else 1f)
+                }
+                LaunchedEffect(isEnteringItem) {
+                    if (isEnteringItem) {
+                        bubbleEntrance.animateTo(
+                            1f,
+                            animationSpec = tween(240, easing = FastOutSlowInEasing)
+                        )
+                        if (enteringChatItemId == item.id) enteringChatItemId = null
+                    }
+                }
 
                 val itemMessageIds = remember(item.id) {
                     when (item) {
@@ -4367,7 +4565,14 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
                 Box(
                     modifier = Modifier
+                        .animateItemPlacement(animationSpec = tween(400, easing = FastOutSlowInEasing))
                         .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = bubbleEntrance.value
+                            scaleX = bubbleEntrance.value
+                            scaleY = bubbleEntrance.value
+                            translationY = (1f - bubbleEntrance.value) * 18.dp.toPx()
+                        }
                         .background(rowBackgroundColor)
                         .pointerInput(item.id, isSelectionMode) {
                             detectTapGestures(
@@ -4445,7 +4650,10 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
                     DropdownMenu(
                         expanded = contextMenuForItemId == item.id,
-                        onDismissRequest = { contextMenuForItemId = null }
+                        onDismissRequest = { contextMenuForItemId = null },
+                        containerColor = Color(0xE61F1F1F),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.iosClearGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
                     ) {
                         val representativeMsg = when (item) {
                             is ChatItem.SingleMessage -> item.msg
@@ -4838,18 +5046,32 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                                     }
                                             }
                                             val progress = if (isPlaying) playbackProgress else 0f
+                                            val playbackWave = if (isPlaying) {
+                                                val motion = rememberInfiniteTransition(label = "sentVoiceWater")
+                                                motion.animateFloat(
+                                                    initialValue = 0.82f,
+                                                    targetValue = 1.18f,
+                                                    animationSpec = infiniteRepeatable(
+                                                        animation = tween(520, easing = LinearEasing),
+                                                        repeatMode = RepeatMode.Reverse
+                                                    ),
+                                                    label = "sentVoiceWaveScale"
+                                                ).value
+                                            } else 1f
                                             Row(
+                                                modifier = Modifier.height(34.dp),
                                                 horizontalArrangement = Arrangement.spacedBy(1.5.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 bars.forEachIndexed { idx, level ->
                                                     val isPlayed = isPlaying && (idx.toFloat() / bars.size) < progress
+                                                    val water = if (isPlaying) playbackWave else 1f
                                                     Box(
                                                         modifier = Modifier
-                                                            .size(2.dp, level.dp)
+                                                            .size(2.dp, (level * water).coerceIn(2f, 30f).dp)
                                                             .background(
-                                                                Color.White.copy(alpha = if (isPlayed) 1f else 0.5f),
-                                                                RoundedCornerShape(1.dp)
+                                                                Color.White.copy(alpha = if (isPlayed) 1f else 0.52f),
+                                                                RoundedCornerShape(2.dp)
                                                             )
                                                     )
                                                 }
@@ -5069,18 +5291,41 @@ fun Screen7Chat(viewModel: MainViewModel) {
             }
         }
 
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .imePadding()
+                .offset(y = 92.dp)
+        ) {
+        // Soft fade is painted BEHIND the composer. Keep the composer itself clear.
+        // Deep fade overlay sits over the scrolling messages but UNDER the composer.
+        // Messages visually sink into this dark zone as they approach the input bar.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(208.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Transparent,
+                            0.18f to Color.Black.copy(alpha = 0.06f),
+                            0.48f to Color.Black.copy(alpha = 0.32f),
+                            0.74f to Color.Black.copy(alpha = 0.72f),
+                            1.0f to Color.Black.copy(alpha = 0.94f)
+                        )
+                    )
+                )
+        )
+
         // CHAT BOTTOM BAR AND VOICE CONTROLS
         if (partner?.name == "Delete Account" || partner?.username.isNullOrEmpty()) {
-            Surface(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                color = Color(0xFF070707).copy(alpha = 0.96f),
-                tonalElevation = 0.dp
+            Column(
+                modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
                     Text(
                         text = "Siz bu foydalanuvchiga xabar yubora olmaysiz, chunki hisob o'chirilgan.",
                         color = PixGramTEXT_DIM,
@@ -5096,16 +5341,20 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         Text("Chatni o'chirish", color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
+        } else if (isBlockedNow) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 34.dp, vertical = 8.dp)
+                    .iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 1.dp)
+                    .clickable { viewModel.toggleBlockCurrentPartner() }
+                    .padding(horizontal = 18.dp, vertical = 11.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Blokdan chiqarish", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         } else {
-            Surface(
-                modifier = Modifier.fillMaxWidth().wrapContentHeight(),
-                color = Color(0xFF070707).copy(alpha = 0.96f),
-                tonalElevation = 0.dp
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
+            Column(modifier = Modifier.fillMaxWidth().wrapContentHeight().padding(horizontal = 8.dp, vertical = 4.dp)) {
                     if (editingMessage != null) {
                         Row(
                             modifier = Modifier
@@ -5134,55 +5383,76 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 6.dp)
-                                .background(
-                                    brush = Brush.verticalGradient(
-                                        colors = listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.04f))
-                                    ),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .background(PixGramCARD.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .padding(horizontal = 5.dp, vertical = 0.dp)
+                                .padding(bottom = 8.dp)
+                                .clip(RoundedCornerShape(15.dp))
+                                .background(Color.White.copy(alpha = 0.055f), RoundedCornerShape(15.dp))
+                                .border(0.8.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(15.dp))
+                                .padding(start = 11.dp, end = 7.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
                                 modifier = Modifier
                                     .width(3.dp)
-                                    .height(28.dp)
-                                    .background(PixGramONLINE, RoundedCornerShape(2.dp))
+                                    .height(36.dp)
+                                    .background(
+                                        Brush.verticalGradient(listOf(PixGramONLINE, PixGramONLINE.copy(alpha = 0.35f))),
+                                        RoundedCornerShape(3.dp)
+                                    )
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(10.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = if (currentReply.fromPhone == myPhone) "Siz" else (partner?.name ?: "Foydalanuvchi"),
+                                    text = "JAVOB",
                                     color = PixGramONLINE,
+                                    fontSize = 9.sp,
+                                    letterSpacing = 1.1.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (currentReply.fromPhone == myPhone) "Sizga" else (partner?.name ?: "Foydalanuvchi"),
+                                    color = Color.White.copy(alpha = 0.92f),
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = when (currentReply.type) {
                                         "image" -> "\uD83D\uDCF7 Rasm"
                                         "voice" -> "\uD83C\uDFA4 Ovozli xabar"
-                                        else -> currentReply.text
+                                        else -> currentReply.text.ifBlank { "Xabar" }
                                     },
-                                    color = Color(0xFFCCCCCC),
-                                    fontSize = 13.sp,
+                                    color = Color.White.copy(alpha = 0.62f),
+                                    fontSize = 11.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            IconButton(onClick = { viewModel.cancelReply() }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Default.Close, contentDescription = "Bekor qilish", tint = PixGramTEXT_DIM, modifier = Modifier.size(18.dp))
+                            IconButton(
+                                onClick = { viewModel.cancelReply() },
+                                modifier = Modifier.size(32.dp).iosClearGlassSurface(shape = CircleShape, elevation = 0.dp)
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Javobni bekor qilish", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(15.dp))
                             }
                         }
                     }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(CircleShape)
-                            .background(Color(0xFF1B1B1B))
-                            .padding(horizontal = 7.dp, vertical = 4.dp),
+                            .offset(y = 4.dp)
+                            .padding(horizontal = 9.dp)
+                            .heightIn(min = 56.dp)
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(Color.White.copy(alpha = 0.018f), RoundedCornerShape(26.dp))
+                            .border(
+                                width = 0.7.dp,
+                                brush = Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.035f))
+                                ),
+                                shape = RoundedCornerShape(26.dp)
+                            )
+                            .padding(horizontal = 6.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (isRecording) {
@@ -5190,7 +5460,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(48.dp)
+                                    .heightIn(min = 48.dp, max = 48.dp)
                                     .background(Color.White.copy(alpha = 0.045f), RoundedCornerShape(22.dp))
                                     .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -5223,17 +5493,28 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 
                                 Spacer(modifier = Modifier.width(8.dp))
 
-                                // Animated micro waveforms
+                                // Live water-like waveform: captured mic levels plus a travelling phase.
+                                val recordingWave = rememberInfiniteTransition(label = "recordingWaterWave")
+                                val wavePhase by recordingWave.animateFloat(
+                                    initialValue = 0f,
+                                    targetValue = (Math.PI * 2.0).toFloat(),
+                                    animationSpec = infiniteRepeatable(
+                                        animation = tween(920, easing = LinearEasing),
+                                        repeatMode = RepeatMode.Restart
+                                    ),
+                                    label = "recordingWavePhase"
+                                )
                                 Row(
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).height(34.dp),
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    waves.forEach { amplitudeValue ->
+                                    waves.forEachIndexed { index, amplitudeValue ->
+                                        val water = 0.58f + 0.42f * kotlin.math.abs(kotlin.math.sin(wavePhase + index * 0.42f))
                                         Box(
                                             modifier = Modifier
-                                                .size(3.dp, amplitudeValue.dp)
-                                                .background(Color(0xFF1A6FA8), RoundedCornerShape(2.dp))
+                                                .size(2.5.dp, (amplitudeValue * water).coerceIn(3f, 28f).dp)
+                                                .background(Color(0xFFB8DFFF).copy(alpha = 0.70f + water * 0.25f), RoundedCornerShape(3.dp))
                                         )
                                     }
                                 }
@@ -5275,7 +5556,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(vertical = 4.dp, horizontal = 4.dp)
+                                .padding(vertical = 1.dp, horizontal = 4.dp)
                         ) {
                             if (attachedImageUris.isNotEmpty()) {
                                 androidx.compose.foundation.lazy.LazyRow(
@@ -5453,18 +5734,27 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 Box {
                                     IconButton(
                                         onClick = { showAttachMenu = true },
-                                        modifier = Modifier.size(34.dp).testTag("attachment_button")
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .shadow(2.dp, CircleShape, clip = false)
+                                            .clip(CircleShape)
+                                            .background(Color.White.copy(alpha = 0.075f))
+                                            .border(0.8.dp, Color.White.copy(alpha = 0.13f), CircleShape)
+                                            .testTag("attachment_button")
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.AttachFile,
                                             contentDescription = "Biriktirish",
-                                            tint = PixGramBF,
-                                            modifier = Modifier.size(21.dp)
+                                            tint = Color(0xFF8FC7FF),
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     }
                                     DropdownMenu(
                                         expanded = showAttachMenu,
-                                        onDismissRequest = { showAttachMenu = false }
+                                        onDismissRequest = { showAttachMenu = false },
+                                        containerColor = Color(0xE61F1F1F),
+                                        shadowElevation = 0.dp,
+                                        modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
                                     ) {
                                         DropdownMenuItem(
                                             text = { Text("Surat & Video") },
@@ -5524,71 +5814,35 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .padding(horizontal = 4.dp, vertical = 8.dp)
+                                        .padding(horizontal = 5.dp, vertical = 3.dp)
                                 ) {
                                     ChatMessageField(viewModel)
                                 }
                                 Box {
-                                    IconButton(
-                                        onClick = { showStickerPicker = true },
-                                        modifier = Modifier.size(36.dp).testTag("sticker_picker_button")
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(CircleShape)
+                                            .clickable { showStickerPicker = true }
+                                            .testTag("sticker_picker_button"),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             Icons.Default.EmojiEmotions,
                                             contentDescription = "Stikerlar",
-                                            tint = Color.White.copy(alpha = 0.78f),
-                                            modifier = Modifier.size(22.dp)
+                                            tint = Color.White.copy(alpha = 0.90f),
+                                            modifier = Modifier.size(31.dp)
                                         )
                                     }
-                                    DropdownMenu(
-                                        expanded = showStickerPicker,
-                                        onDismissRequest = { showStickerPicker = false },
-                                        modifier = Modifier
-                                            .background(Color(0xFF1B1B1B), RoundedCornerShape(18.dp))
-                                            .padding(8.dp)
-                                    ) {
-                                        Text(
-                                            "Stickerlar",
-                                            color = Color.White.copy(alpha = 0.7f),
-                                            fontSize = 12.sp,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        )
-                                        val stickerRows = listOf(
-                                            listOf("🥹", "🫶", "💗", "✨"),
-                                            listOf("😽", "❤️‍🔥", "🌷", "🎀"),
-                                            listOf("🧸", "🫠", "😎", "💌")
-                                        )
-                                        stickerRows.forEach { stickerRow ->
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                stickerRow.forEach { sticker ->
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .size(50.dp)
-                                                            .shadow(7.dp, RoundedCornerShape(17.dp))
-                                                            .clip(RoundedCornerShape(17.dp))
-                                                            .background(
-                                                                Brush.verticalGradient(
-                                                                    listOf(
-                                                                        Color.White.copy(alpha = 0.13f),
-                                                                        Color.White.copy(alpha = 0.045f)
-                                                                    )
-                                                                )
-                                                            )
-                                                            .border(0.8.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(17.dp))
-                                                            .clickable {
-                                                                showStickerPicker = false
-                                                                viewModel.sendStickerMessage(sticker)
-                                                            },
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Text(sticker, fontSize = 32.sp)
-                                                    }
-                                                }
+                                    if (showStickerPicker) {
+                                        StickerPickerSheet(
+                                            ownerKey = myPhone,
+                                            onDismiss = { showStickerPicker = false },
+                                            onStickerSelected = { sticker ->
+                                                showStickerPicker = false
+                                                viewModel.sendStickerMessage(sticker)
                                             }
-                                        }
+                                        )
                                     }
                                 }
                             }
@@ -5603,7 +5857,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
                     if (hasMessageOrImage && !isRecording) {
                         Box(
-                            modifier = Modifier.size(56.dp),
+                            modifier = Modifier.size(48.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             IconButton(
@@ -5612,7 +5866,20 @@ fun Screen7Chat(viewModel: MainViewModel) {
                                 },
                                 modifier = Modifier
                                     .size(44.dp)
-                                    .background(PixGramBTN, CircleShape)
+                                    .shadow(3.dp, CircleShape, clip = false)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(0xFF72BCFF), Color(0xFF168BFA), Color(0xFF0872DE))
+                                        )
+                                    )
+                                    .border(
+                                        0.8.dp,
+                                        Brush.verticalGradient(
+                                            listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.06f))
+                                        ),
+                                        CircleShape
+                                    )
                                     .testTag("send_button")
                             ) {
                                 Icon(Icons.Default.ArrowUpward, contentDescription = "Yuborish", tint = Color.White, modifier = Modifier.size(24.dp))
@@ -5628,7 +5895,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         // A single low-level pointer loop here replaces both old handlers.
                         Box(
                             modifier = Modifier
-                                .size(56.dp), // extra room for the pulsing ring to breathe into
+                                .size(48.dp), // fixed slot: recording cannot resize the composer
                             contentAlignment = Alignment.Center
                         ) {
                             // Continuous "breathing" ring while actively recording — this, plus the
@@ -5676,8 +5943,20 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             modifier = Modifier
                                 .size(44.dp)
                                 .graphicsLayer { scaleX = micPressScale.value; scaleY = micPressScale.value }
+                                .shadow(3.dp, CircleShape, clip = false)
                                 .clip(CircleShape)
-                                .background(if (isRecording) Color(0xFFCC2222) else PixGramBTN)
+                                .background(
+                                    if (isRecording) {
+                                        Brush.verticalGradient(listOf(Color(0xFFFF7777), Color(0xFFC51D2A)))
+                                    } else {
+                                        Brush.verticalGradient(listOf(Color(0xFF72BCFF), Color(0xFF168BFA), Color(0xFF0872DE)))
+                                    }
+                                )
+                                .border(
+                                    0.8.dp,
+                                    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.06f))),
+                                    CircleShape
+                                )
                                 .offset { IntOffset(micDragOffsetX.value.roundToInt(), 0) }
                                 .pointerInput(Unit) {
                                     // PointerInputScope is already a Density receiver, so keep
@@ -5776,17 +6055,18 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                if (isRecording) Icons.Default.Stop else Icons.Default.Mic,
-                                contentDescription = "Ovoz yozish",
+                                Icons.Default.Mic,
+                                contentDescription = if (isRecording) "Ovoz yozilmoqda" else "Ovoz yozish",
                                 tint = Color.White,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(25.dp)
                             )
                         }
                         }
                     }
                     }
                 }
-            }
+        }
+        }
         }
 
         // IN-APP VIDEO PLAYER — plays downloaded videos inside PixGram (never hands off to an
@@ -5878,7 +6158,13 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         IconButton(onClick = { showVideoSettingsMenu = true }) {
                             Icon(Icons.Default.Settings, contentDescription = "Sozlamalar", tint = Color.White)
                         }
-                        DropdownMenu(expanded = showVideoSettingsMenu, onDismissRequest = { showVideoSettingsMenu = false }) {
+                        DropdownMenu(
+                            expanded = showVideoSettingsMenu,
+                            onDismissRequest = { showVideoSettingsMenu = false },
+                            containerColor = Color(0xE61F1F1F),
+                            shadowElevation = 0.dp,
+                            modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
+                        ) {
                             DropdownMenuItem(
                                 text = { Text("Galereyaga saqlash") },
                                 leadingIcon = { Icon(Icons.Default.Download, contentDescription = null) },
@@ -5917,7 +6203,13 @@ fun Screen7Chat(viewModel: MainViewModel) {
                         }
                         // Speed list: 0.25x and 0.5x above 1x, 1.5x and 2x below — matches the
                         // ordering asked for.
-                        DropdownMenu(expanded = showSpeedMenu, onDismissRequest = { showSpeedMenu = false }) {
+                        DropdownMenu(
+                            expanded = showSpeedMenu,
+                            onDismissRequest = { showSpeedMenu = false },
+                            containerColor = Color(0xE61F1F1F),
+                            shadowElevation = 0.dp,
+                            modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
+                        ) {
                             listOf(0.25f, 0.5f, 1f, 1.5f, 2f).forEach { speed ->
                                 DropdownMenuItem(
                                     text = { Text("${speed}x" + if (speed == playbackSpeed) "  ✓" else "") },
@@ -6224,20 +6516,21 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
 
     val context = LocalContext.current
     var errorMsg by remember { mutableStateOf("") }
-    
+    var isAvatarProcessing by remember { mutableStateOf(false) }
+
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
         onResult = { uri ->
             if (uri != null) {
-                try {
-                    val inputStream = context.contentResolver.openInputStream(uri)
-                    val bytes = inputStream?.readBytes()
-                    if (bytes != null) {
-                        val base64 = Base64.encodeToString(bytes, Base64.DEFAULT).replace("\n", "")
-                        avatarBase64State = base64
+                isAvatarProcessing = true
+                errorMsg = ""
+                viewModel.compressAvatarForSettings(context, uri) { encoded ->
+                    isAvatarProcessing = false
+                    if (encoded.isNullOrEmpty()) {
+                        errorMsg = "Rasmni tayyorlashda xatolik yuz berdi"
+                    } else {
+                        avatarBase64State = encoded
                     }
-                } catch (e: Exception) {
-                    errorMsg = "Rasm yuklashda xatolik yuz berdi"
                 }
             }
         }
@@ -6319,32 +6612,42 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                         contentScale = ContentScale.Crop
                     )
                 } else {
+                    PixGramAvatarFallback(nameInput, Modifier.fillMaxSize())
+                }
+                if (isAvatarProcessing) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color(0xFF1B1B1B)),
+                            .background(Color.Black.copy(alpha = 0.42f)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = nameInput.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "•",
+                        CircularProgressIndicator(
                             color = Color.White,
-                            fontSize = 38.sp,
-                            fontWeight = FontWeight.SemiBold
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(24.dp)
                         )
                     }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.3f)),
-                    contentAlignment = Alignment.BottomCenter
-                ) {
-                    Text(
-                        text = "O'zg.",
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(bottom = 6.dp)
-                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.White.copy(alpha = 0.035f))
+                            .border(0.8.dp, Color.White.copy(alpha = 0.24f), CircleShape),
+                        contentAlignment = Alignment.BottomCenter
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(bottom = 5.dp)
+                                .iosClearGlassSurface(shape = RoundedCornerShape(10.dp), elevation = 0.dp)
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                        ) {
+                            Text(
+                                text = "O'zg.",
+                                color = Color.White.copy(alpha = 0.94f),
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
                 }
             }
 
@@ -6371,10 +6674,10 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
             // Inputs card
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                modifier = Modifier.fillMaxWidth().iosGlassSurface(
-                    shape = RoundedCornerShape(18.dp),
-                    elevation = 10.dp
-                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF171B22).copy(alpha = 0.90f), RoundedCornerShape(18.dp))
+                    .border(0.9.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)),
                 shape = RoundedCornerShape(18.dp)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
@@ -6395,7 +6698,7 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                         cursorBrush = SolidColor(PixGramBADGE),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp)
+                            .padding(horizontal = 10.dp, vertical = 11.dp)
                             .testTag("settings_name_input")
                     )
                     if (!isNameInputValid && nameInput.isNotEmpty()) {
@@ -6418,7 +6721,7 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                         cursorBrush = SolidColor(PixGramBADGE),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp)
+                            .padding(horizontal = 10.dp, vertical = 11.dp)
                             .testTag("settings_username_input")
                     )
                     if (!isUsernameInputValid && usernameInput.isNotEmpty()) {
@@ -6441,7 +6744,7 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                         cursorBrush = SolidColor(PixGramBADGE),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 8.dp)
+                            .padding(horizontal = 10.dp, vertical = 11.dp)
                             .testTag("settings_bio_input")
                     )
                 }
@@ -6483,15 +6786,16 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                     }
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isFormValid) PixGramBTN else PixGramBTN.copy(alpha = 0.5f),
-                    disabledContainerColor = PixGramBTN.copy(alpha = 0.3f)
+                    containerColor = Color.Transparent,
+                    disabledContainerColor = Color.Transparent
                 ),
                 // Disabled both when the form itself isn't valid yet, AND while a previous save is
                 // still in flight — this prevents double-tapping "Saqlash" and firing the request twice.
-                enabled = isFormValid && !isNetworkLoading,
+                enabled = isFormValid && !isNetworkLoading && !isAvatarProcessing,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
+                    .iosClearGlassSurface(shape = RoundedCornerShape(12.dp), elevation = 1.dp)
                     .testTag("settings_save_button"),
                 shape = RoundedCornerShape(12.dp)
             ) {
@@ -6516,7 +6820,7 @@ fun ScreenProfileSettings(viewModel: MainViewModel) {
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 modifier = Modifier.fillMaxWidth().iosGlassSurface(
                     shape = RoundedCornerShape(18.dp),
-                    elevation = 10.dp
+                    elevation = 2.dp
                 ),
                 shape = RoundedCornerShape(18.dp)
             ) {
@@ -7056,7 +7360,10 @@ fun ScreenLinkedDevices(viewModel: MainViewModel) {
                     // same way you would if that device had sent a sync request itself.
                     androidx.compose.material3.DropdownMenu(
                         expanded = showShareMenu,
-                        onDismissRequest = { showShareMenu = false }
+                        onDismissRequest = { showShareMenu = false },
+                        containerColor = Color(0xE61F1F1F),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.iosGlassSurface(shape = RoundedCornerShape(18.dp), elevation = 0.dp)
                     ) {
                         androidx.compose.material3.DropdownMenuItem(
                             text = { Text("Chatlarni ulashish") },
@@ -7970,7 +8277,7 @@ fun ScreenAdminUserList(viewModel: MainViewModel) {
         AlertDialog(
             onDismissRequest = { showSpamDialog = false },
             title = { Text("Spam muddatini tanlang", color = Color.White, fontWeight = FontWeight.SemiBold) },
-            containerColor = PixGramSIDEBAR_BG,
+            containerColor = Color(0xE61D1E23),
             shape = RoundedCornerShape(24.dp),
             modifier = Modifier.border(BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)), RoundedCornerShape(24.dp)),
             text = {
@@ -8090,36 +8397,177 @@ fun ScreenAdminComplaintsDetail(viewModel: MainViewModel) {
     }
 }
 
+
+private data class PixGramStickerPack(
+    val id: String,
+    val title: String,
+    val stickers: List<String>
+)
+
+private val PIXGRAM_STICKER_PACKS = listOf(
+    PixGramStickerPack("reactions", "Reaksiyalar", listOf("😂", "🥹", "😭", "😅", "😮‍💨", "🙃", "😎", "🤔", "🤩", "🫡", "👀", "💯")),
+    PixGramStickerPack("love", "Mehr", listOf("🫶", "💗", "❤️", "💘", "💌", "💕", "💞", "❤️‍🔥", "🥰", "😘", "🎀", "🌷")),
+    PixGramStickerPack("animals", "Hayvonlar", listOf("🐱", "🐻", "🐼", "🐸", "🐰", "🦊", "🐣", "🐧", "🐨", "🐹", "🐯", "🦋")),
+    PixGramStickerPack("nature", "Tabiat", listOf("☕", "🌙", "☁️", "🌻", "🌈", "✨", "💫", "🧸", "🍓", "🍒", "🌿", "🌼")),
+    PixGramStickerPack("daily", "Kundalik", listOf("💻", "📚", "🧠", "💡", "🚀", "🎨", "✍️", "📌", "🗓️", "⏰", "🎧", "🎮")),
+    PixGramStickerPack("celebrate", "Bayram", listOf("🎉", "🎂", "🎁", "🥳", "🎄", "🎈", "🏆", "🌟", "🎊", "🎆", "🎇", "🥇"))
+)
+
+private fun recentStickerPreferenceKey(ownerKey: String): String {
+    val stableOwner = ownerKey.ifBlank { "guest" }
+    return "recent_" + (stableOwner.hashCode() and Int.MAX_VALUE)
+}
+
+private fun readRecentPixGramStickers(context: android.content.Context, ownerKey: String): List<String> {
+    val raw = context.getSharedPreferences(
+        "pixgram_sticker_history",
+        android.content.Context.MODE_PRIVATE
+    ).getString(recentStickerPreferenceKey(ownerKey), "[]") ?: "[]"
+    return runCatching {
+        val values = org.json.JSONArray(raw)
+        (0 until values.length())
+            .mapNotNull { values.optString(it).takeIf { value -> value.isNotBlank() } }
+            .distinct()
+            .take(24)
+    }.getOrDefault(emptyList())
+}
+
+private fun writeRecentPixGramStickers(
+    context: android.content.Context,
+    ownerKey: String,
+    stickers: List<String>
+) {
+    context.getSharedPreferences(
+        "pixgram_sticker_history",
+        android.content.Context.MODE_PRIVATE
+    ).edit()
+        .putString(recentStickerPreferenceKey(ownerKey), org.json.JSONArray(stickers).toString())
+        .apply()
+}
+
+@Composable
+private fun StickerPickerSheet(
+    ownerKey: String,
+    onDismiss: () -> Unit,
+    onStickerSelected: (String) -> Unit
+) {
+    val sheetShape = RoundedCornerShape(28.dp)
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.42f))
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null
+                    ) { onDismiss() }
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                    .heightIn(min = 220.dp, max = 300.dp)
+                    .clip(sheetShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xF225252A), Color(0xF2151518))
+                        )
+                    )
+                    .border(
+                        0.9.dp,
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.20f), Color.White.copy(alpha = 0.045f))
+                        ),
+                        sheetShape
+                    )
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(38.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.25f))
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Stikerlar",
+                        color = Color.White,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Yopish", tint = Color.White.copy(alpha = 0.78f))
+                    }
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    "Sticker to‘plamlari keyinroq qo‘shiladi",
+                    color = Color.White.copy(alpha = 0.66f),
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
 // The message text field lives in its own composable so that reading the (fast-changing) input
 // text only recomposes THIS tiny function — not the whole chat screen — on every keystroke.
 @Composable
 private fun ChatMessageField(viewModel: MainViewModel) {
     val inputText by viewModel.chatInputText.collectAsState()
-    Box {
-        if (inputText.isEmpty()) {
-            Text(
-                text = "Text message",
-                color = Color(0xFFB7B7B7),
-                fontFamily = FontFamily.Serif,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Medium
-            )
+    BasicTextField(
+        value = inputText,
+        onValueChange = { viewModel.setChatInputText(it) },
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 42.dp, max = 96.dp)
+            .testTag("message_input"),
+        textStyle = androidx.compose.ui.text.TextStyle(
+            color = Color.White,
+            fontFamily = FontFamily.SansSerif,
+            fontSize = 16.sp,
+            lineHeight = 22.sp
+        ),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(PixGramBF),
+        maxLines = 4,
+        decorationBox = { innerTextField ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 42.dp, max = 96.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (inputText.isEmpty()) {
+                    Text(
+                        text = "Text message",
+                        style = TextStyle(
+                            color = Color(0xFFB7B7B7),
+                            fontFamily = FontFamily.SansSerif,
+                            fontSize = 16.sp,
+                            lineHeight = 22.sp,
+                            fontWeight = FontWeight.Normal
+                        ),
+                        maxLines = 1
+                    )
+                }
+                innerTextField()
+            }
         }
-        BasicTextField(
-            value = inputText,
-            onValueChange = { viewModel.setChatInputText(it) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 42.dp, max = 96.dp)
-                .padding(vertical = 7.dp)
-                .testTag("message_input"),
-            textStyle = androidx.compose.ui.text.TextStyle(
-                color = Color.White,
-                fontSize = 17.sp,
-                lineHeight = 23.sp
-            ),
-            cursorBrush = androidx.compose.ui.graphics.SolidColor(PixGramBF),
-            maxLines = 4
-        )
-    }
+    )
 }

@@ -92,6 +92,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.Canvas
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeChild
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
@@ -3360,7 +3361,21 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
     var isInitialScrollDone by remember { mutableStateOf(false) }
     var lastKnownLastItemId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(chatItems.size) {
+    var wasAtChatBottom by remember { mutableStateOf(true) }
+
+    // Track whether the reader is actually at the end. This is sampled continuously while
+    // scrolling, so an incoming message never pulls someone away from older messages.
+    LaunchedEffect(lazyListState) {
+        snapshotFlow {
+            val info = lazyListState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 2
+        }.collect { wasAtChatBottom = it }
+    }
+
+    // Key off the last message ID, not the list size: optimistic messages can be replaced by
+    // their server copy without changing the number of rows.
+    LaunchedEffect(chatItems.lastOrNull()?.id) {
         if (chatItems.isNotEmpty()) {
             val newLastId = chatItems.last().id
             if (!isInitialScrollDone) {
@@ -3370,12 +3385,11 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 isInitialScrollDone = true
                 lastKnownLastItemId = newLastId
             } else if (newLastId != lastKnownLastItemId) {
-                // The last item actually changed -> a new message was sent/received at the bottom,
-                // so it's correct to scroll down to it. If chatItems.size changed but the last item
-                // is the same, older history was just prepended by loadOlderMessages() while the
-                // user was scrolling up to read it — don't yank their scroll position back down.
-                lazyListState.animateScrollToItem(chatItems.size - 1)
+                val shouldFollowNewMessage = wasAtChatBottom
                 lastKnownLastItemId = newLastId
+                if (shouldFollowNewMessage) {
+                    lazyListState.animateScrollToItem(chatItems.size - 1)
+                }
             }
         }
     }
@@ -3506,7 +3520,8 @@ fun Screen7Chat(viewModel: MainViewModel) {
     var chatComposerHeightPx by remember { mutableIntStateOf(0) }
     val chatDensity = LocalDensity.current
     val listTopPad = with(chatDensity) { chatHeaderHeightPx.toDp() }
-    val listBottomPad = with(chatDensity) { chatComposerHeightPx.toDp() }
+    // Messages intentionally continue underneath the composer so the bottom-edge mask can
+    // visually pull them into the glass area instead of stopping abruptly above it.
 
     Box(modifier = Modifier
         .fillMaxSize()
@@ -3519,7 +3534,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
         LazyColumn(
             state = lazyListState,
             modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
-            contentPadding = PaddingValues(top = listTopPad + 8.dp, bottom = listBottomPad + 8.dp),
+            contentPadding = PaddingValues(top = listTopPad + 8.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
             flingBehavior = rememberDampenedFlingBehavior()
         ) {
@@ -3608,6 +3623,32 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
                 Box(
                     modifier = Modifier
+                        .animateItem()
+                        // A subtle "vortex" at the composer edge: bubbles shrink, fade and turn
+                        // slightly as they pass behind the bottom glass region.
+                        .graphicsLayer {
+                            val layout = lazyListState.layoutInfo
+                            val itemInfo = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                            if (itemInfo != null && chatComposerHeightPx > 0) {
+                                val composerTop = layout.viewportEndOffset - chatComposerHeightPx
+                                val zoneHeight = with(chatDensity) { 112.dp.roundToPx() }.coerceAtLeast(1)
+                                val zoneStart = composerTop - zoneHeight
+                                val progress = ((itemInfo.offset + itemInfo.size - zoneStart).toFloat() / zoneHeight)
+                                    .coerceIn(0f, 1f)
+                                alpha = 1f - progress
+                                val shrink = 1f - 0.13f * progress
+                                scaleX = shrink
+                                scaleY = shrink
+                                rotationZ = -2.2f * progress
+                                translationY = with(chatDensity) { 10.dp.toPx() } * progress
+                            } else {
+                                alpha = 1f
+                                scaleX = 1f
+                                scaleY = 1f
+                                rotationZ = 0f
+                                translationY = 0f
+                            }
+                        }
                         .fillMaxWidth()
                         .background(rowBackgroundColor)
                         .pointerInput(item.id, isSelectionMode) {
@@ -4492,8 +4533,26 @@ fun Screen7Chat(viewModel: MainViewModel) {
 
         }
 
-        // Composer area: no bar of its own any more — only the field capsule below is glass, so the
-        // messages and wallpaper stay visible around it.
+        // Ambient shadow is a separate layer BEHIND the composer. It sits just above the
+        // composer edge and fades upward into the chat; nothing dark is painted inside the field.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .offset(y = -with(chatDensity) { chatComposerHeightPx.toDp() })
+                .fillMaxWidth()
+                .height(112.dp)
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Transparent,
+                            0.58f to Color.Black.copy(alpha = 0.08f),
+                            1.0f to Color.Black.copy(alpha = 0.28f)
+                        )
+                    )
+                )
+        )
+
+        // Composer surface itself stays clear glass; the ambient shadow is drawn separately behind it.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -4630,7 +4689,13 @@ fun Screen7Chat(viewModel: MainViewModel) {
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
-                                .iosGlassCapsule(chatHazeState, RoundedCornerShape(24.dp))
+                                .clip(RoundedCornerShape(24.dp))
+                                .hazeChild(state = chatHazeState, style = IOSComposerGlassStyle)
+                                .border(
+                                    width = 0.7.dp,
+                                    color = Color.White.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(24.dp)
+                                )
                                 .padding(vertical = 4.dp, horizontal = 4.dp),
                             verticalArrangement = Arrangement.Center
                         ) {

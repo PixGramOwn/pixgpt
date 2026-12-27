@@ -442,6 +442,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isSearchLoading.value = false
     }
 
+    // Used by the inline Home search so it can open/close without pushing a separate screen.
+    // Search history is intentionally preserved.
+    fun clearSearchQuery() {
+        resetSearchState()
+    }
+
     fun selectLanguage(lang: String) {
         _selectedLanguage.value = lang
         sessionManager.saveLanguage(lang)
@@ -666,65 +672,107 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _profileAvatarPath.value = path
     }
 
-    fun compressAndSetAvatar(context: Context, uri: Uri) {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                withContext(Dispatchers.Main) {
-                    _isNetworkLoading.value = true
-                    _networkErrorText.value = ""
-                }
-                
-                val inputStream = context.contentResolver.openInputStream(uri)
-                val originalBitmap = BitmapFactory.decodeStream(inputStream)
-                inputStream?.close()
+    // Decode on an IO worker and center-crop to a square avatar. This keeps camera-sized
+    // images from being read, scaled, and Base64-encoded on the UI thread.
+    private fun encodeProfileAvatar(context: Context, uri: Uri): String? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
 
-                if (originalBitmap != null) {
-                    // Resize to fit within 320x320 for profile avatars to avoid size limit issues (HTTP 413)
-                    val maxDim = 320
-                    val width = originalBitmap.width
-                    val height = originalBitmap.height
-                    
-                    val (newWidth, newHeight) = if (width > height) {
-                        val ratio = width.toFloat() / height
-                        (maxDim * ratio).toInt() to maxDim
-                    } else {
-                        val ratio = height.toFloat() / width
-                        maxDim to (maxDim * ratio).toInt()
-                    }
-                    
-                    val scaledBitmap = Bitmap.createScaledBitmap(
-                        originalBitmap,
-                        newWidth.coerceAtMost(maxDim),
-                        newHeight.coerceAtMost(maxDim),
-                        true
-                    )
-                    
-                    val outputStream = java.io.ByteArrayOutputStream()
-                    scaledBitmap.compress(Bitmap.CompressFormat.JPEG, 75, outputStream)
-                    val compressedBytes = outputStream.toByteArray()
-                    // Use NO_WRAP to avoid newline characters in the base64 string
-                    val b64 = Base64.encodeToString(compressedBytes, Base64.NO_WRAP)
-                    
-                    withContext(Dispatchers.Main) {
-                        _profileAvatarBase64.value = b64
-                        _profileAvatarPath.value = uri.toString()
-                        _isNetworkLoading.value = false
-                    }
+        val longestEdge = maxOf(bounds.outWidth, bounds.outHeight)
+        var sampleSize = 1
+        while (longestEdge / sampleSize > 640) {
+            sampleSize *= 2
+        }
+
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        val source = context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, options)
+        } ?: return null
+
+        var squareBitmap: Bitmap? = null
+        try {
+            val side = minOf(source.width, source.height)
+            val left = (source.width - side) / 2
+            val top = (source.height - side) / 2
+
+            squareBitmap = Bitmap.createBitmap(320, 320, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(squareBitmap)
+            val paint = android.graphics.Paint(
+                android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG
+            )
+            canvas.drawBitmap(
+                source,
+                android.graphics.Rect(left, top, left + side, top + side),
+                android.graphics.Rect(0, 0, 320, 320),
+                paint
+            )
+
+            val output = java.io.ByteArrayOutputStream()
+            if (!squareBitmap.compress(Bitmap.CompressFormat.JPEG, 78, output)) return null
+            return Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+        } finally {
+            if (!source.isRecycled) source.recycle()
+            squareBitmap?.takeIf { !it.isRecycled }?.recycle()
+        }
+    }
+
+    fun compressAndSetAvatar(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            _isNetworkLoading.value = true
+            _networkErrorText.value = ""
+            try {
+                val encoded = withContext(Dispatchers.IO) {
+                    encodeProfileAvatar(context, uri)
+                }
+                if (!encoded.isNullOrEmpty()) {
+                    _profileAvatarBase64.value = encoded
+                    _profileAvatarPath.value = uri.toString()
                 } else {
-                    withContext(Dispatchers.Main) {
-                        _isNetworkLoading.value = false
+                    _networkErrorText.value = if (_selectedLanguage.value == "UZ") {
+                        "Rasm yuklashda xatolik"
+                    } else {
+                        "Ошибка загрузки фото"
                     }
                 }
             } catch (e: Exception) {
                 Log.e("MainViewModel", "Error compressing avatar", e)
-                withContext(Dispatchers.Main) {
-                    _isNetworkLoading.value = false
-                    _networkErrorText.value = if (_selectedLanguage.value == "UZ") "Rasm yuklashda xatolik" else "Ошибка загрузки фото"
+                _networkErrorText.value = if (_selectedLanguage.value == "UZ") {
+                    "Rasm yuklashda xatolik"
+                } else {
+                    "Ошибка загрузки фото"
                 }
+            } finally {
+                _isNetworkLoading.value = false
             }
         }
     }
 
+    // The settings screen uses the same bounded encoder. Keep the local edit state in sync,
+    // but let the screen show its own short progress indicator while the image is prepared.
+    fun compressAvatarForSettings(context: Context, uri: Uri, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val encoded = withContext(Dispatchers.IO) {
+                    encodeProfileAvatar(context, uri)
+                }
+                if (encoded.isNullOrEmpty()) {
+                    onResult(null)
+                } else {
+                    tempAvatarB64.value = encoded
+                    onResult(encoded)
+                }
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Error compressing settings avatar", e)
+                onResult(null)
+            }
+        }
+    }
     fun createProfile() {
         viewModelScope.launch {
             val phone = sessionManager.getPhone() ?: getFullPhone()
@@ -767,11 +815,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _isNetworkLoading.value = false
                 if (response.isSuccessful && response.body() != null) {
                     val prof = response.body()!!.profile
+                    val returnedAvatar = prof.avatar.orEmpty()
+                    // Some server versions echo the 1x1 transparent placeholder used for
+                    // accounts created without a photo. Never persist that as a real avatar:
+                    // the UI must fall back to the name initial on #B1B1B1 instead.
+                    val savedAvatar = when {
+                        rawAvatar.isNotBlank() && returnedAvatar.isBlank() -> rawAvatar
+                        rawAvatar.isNotBlank() && returnedAvatar == "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" -> rawAvatar
+                        returnedAvatar.isNotBlank() && returnedAvatar != "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=" -> returnedAvatar
+                        else -> rawAvatar
+                    }
                     sessionManager.saveSession(
                         phone = prof.phone,
                         name = prof.name,
                         username = prof.username,
-                        avatar = prof.avatar ?: ""
+                        avatar = savedAvatar
                     )
                     updateMyLocalProfileInfo()
                     _screenStack.value = listOf(AppScreen.HOME)
@@ -1135,7 +1193,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val localAccounts = sessionManager.getActiveAccounts()
             val isPartnerLocal = localAccounts.contains(cleanPartnerPhone)
 
-            if (isPartnerLocal) {
+            if (isPartnerLocal && cleanPartnerPhone != myPhone.replace("+", "").trim()) {
                 // CRITICAL: must get its own id. MessageEntity.id is the sole @PrimaryKey and
                 // insertMessage() uses OnConflictStrategy.REPLACE — reusing localMsg's id here
                 // (as this used to do) meant this second insert silently REPLACED the sender's own
@@ -1421,7 +1479,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val localAccounts = sessionManager.getActiveAccounts()
                 val isPartnerLocal = localAccounts.contains(cleanPartnerPhone)
 
-                if (isPartnerLocal) {
+                if (isPartnerLocal && cleanPartnerPhone != myPhone.replace("+", "").trim()) {
                     // See the text-message send path for why this MUST get a fresh id.
                     val partnerLocalMsg = imageMsg.copy(
                         id = UUID.randomUUID().toString(),
@@ -1541,7 +1599,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun clickSearchResult(profile: ProfileObj) {
+    fun clickSearchResult(profile: ProfileObj, closeSearchScreen: Boolean = true) {
         // Add to history
         val currentHist = _searchHistory.value.toMutableList()
         currentHist.removeAll { it.phone == profile.phone }
@@ -1560,11 +1618,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             online = false,
             lastMsgTimestamp = 0L
         )
-        // Transition to active chat
-        popScreen() // remove search screen
+        // The full-screen search removes its own stack entry; the Home inline search does not.
+        if (closeSearchScreen) popScreen()
         openChatThread(partner)
-        _searchQuery.value = ""
-        _searchResults.value = emptyList()
+        resetSearchState()
     }
 
     private suspend fun processOfflineQueue() {
@@ -1855,6 +1912,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         messages.forEach { msg ->
             val chatPartner = msg.from
 
+            // A locally blocked sender must not populate the inbox, chat history, unread count,
+            // or notifications. Apply this before handling normal messages and sync events.
+            if (chatPartner != myPhone && sessionManager.isBlocked(chatPartner)) {
+                return@forEach
+            }
+
             // Sync events (edit/delete/delete_chat) ride the normal message channel but are never
             // meant to show up as their own bubble — apply the effect locally and move on.
             if (msg.type == "edit" || msg.type == "delete" || msg.type == "delete_chat") {
@@ -1885,6 +1948,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 } catch (e: Exception) {
                     // Malformed event payload — ignore rather than let it break the whole poll cycle.
                 }
+                return@forEach
+            }
+
+            // A locally blocked sender must not leak new content into the conversation, unread
+            // count, notifications, or local message storage. Blocking is enforced at receive time.
+            if (msg.from != myPhone && sessionManager.isBlocked(msg.from)) {
                 return@forEach
             }
 
@@ -2234,7 +2303,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val localAccounts = sessionManager.getActiveAccounts()
             val isPartnerLocal = localAccounts.contains(cleanPartnerPhone)
 
-            if (isPartnerLocal) {
+            if (isPartnerLocal && cleanPartnerPhone != myPhone.replace("+", "").trim()) {
                 // See the text-message send path for why this MUST get a fresh id.
                 val partnerLocalMsg = voiceMsg.copy(
                     id = UUID.randomUUID().toString(),
