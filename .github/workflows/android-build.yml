@@ -91,6 +91,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pixgram-debug-apk
+          retention-days: 3
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
 
       # FAST: release rejimida (R8 optimizatsiya, debuggable emas) qurilgan, lekin debug kalit bilan
@@ -104,6 +105,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pixgram-fast-apk
+          retention-days: 3
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/fast/*.apk
           if-no-files-found: ignore
 
@@ -112,4 +114,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pixgram-release-apk
+          retention-days: 3
           path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/release/*.apk
