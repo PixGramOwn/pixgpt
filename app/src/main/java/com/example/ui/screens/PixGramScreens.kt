@@ -4060,10 +4060,7 @@ fun Screen7Chat(viewModel: MainViewModel) {
                 lastKnownLastItemId = newLastId
                 enteringChatItemId = newLastId
                 if (shouldFollow) {
-                    lazyListState.animateScrollToItem(
-                        chatItems.size - 1,
-                        animationSpec = tween(400, easing = FastOutSlowInEasing)
-                    )
+                    lazyListState.animateScrollToItem(chatItems.size - 1)
                 }
             }
         }
